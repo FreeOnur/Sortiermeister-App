@@ -1,17 +1,17 @@
 @import "tailwindcss";
 
 /*
- * Design: Rechenheft.
- *  - Karopapier als Hintergrund, roter Heftrand links (ab Tablet).
+ * Design: ruhiges Rechenheft, gedacht für Tablets und Touch-Laptops.
+ *  - Ganz dezentes Karopapier als Hintergrund, sonst viel Weißraum.
  *  - Du schreibst mit blauer Tinte (ink), der Bot korrigiert mit dem Rotstift (redpen).
- *  - Textmarker (marker) nur für das Wichtigste: Platz 1, deine Siegerzeit, Auswahl.
+ *  - Textmarker (marker) nur für das Wichtigste: Platz 1, deine Siegerzeit.
  *  - Schriften: Bricolage Grotesque für alles, JetBrains Mono nur für Zahlen und Zeiten.
- *  - Keine Großbuchstaben-Labels, keine Verläufe.
+ *  - Flache Flächen, keine Verläufe, keine Hover-Effekte, auf die Touch angewiesen wäre.
  */
 @theme {
-  --color-sheet: #f5f7f2;
+  --color-sheet: #f6f7f4;
   --color-card: #ffffff;
-  --color-grid: #d6e0ea;
+  --color-grid: #e3e8ee;
   --color-graphite: #1c2230;
   --color-pencil: #5b6473;
   --color-ink: #2343c4;
@@ -21,23 +21,34 @@
   --font-sans: "Bricolage Grotesque Variable", system-ui, sans-serif;
   --font-mono: "JetBrains Mono Variable", ui-monospace, monospace;
 
-  --radius-tile: 6px;
-  --shadow-sheet: 0 1px 0 var(--color-grid), 0 10px 30px -18px rgb(28 34 48 / 0.35);
+  --radius-tile: 12px;
+  --shadow-sheet: 0 1px 2px rgb(28 34 48 / 0.04), 0 8px 24px -12px rgb(28 34 48 / 0.12);
 }
 
 html {
   background: var(--color-sheet);
   color: var(--color-graphite);
   color-scheme: light;
+  /* kein Gummiband-Scrollen und kein Zurück-Wischen mitten im Spiel */
+  overscroll-behavior: none;
 }
 
 html,
 button,
 a,
 label {
-  /* kein Doppeltipp-Zoom und kein grauer Tipp-Blitz am Handy */
+  /* kein Doppeltipp-Zoom und kein grauer Tipp-Blitz bei Touch */
   touch-action: manipulation;
   -webkit-tap-highlight-color: transparent;
+}
+
+/* Langes Drücken auf Knöpfe soll kein Text-Markieren oder Kontextmenü öffnen */
+button,
+a,
+label {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
 }
 
 body {
@@ -56,25 +67,13 @@ body {
   outline-offset: 3px;
 }
 
-/* Karopapier: 24px-Kästchen wie im Mathe-Heft */
+/* Karopapier: 32px-Kästchen, sehr hell, damit es nicht ablenkt */
 .grid-paper {
   background-color: var(--color-sheet);
   background-image:
-    linear-gradient(to right, rgb(214 224 234 / 0.7) 1px, transparent 1px),
-    linear-gradient(to bottom, rgb(214 224 234 / 0.7) 1px, transparent 1px);
-  background-size: 24px 24px;
-}
-
-/* Roter Heftrand links */
-@media (min-width: 768px) {
-  .grid-paper::before {
-    content: "";
-    position: fixed;
-    inset: 0 auto 0 48px;
-    width: 2px;
-    background: rgb(207 34 43 / 0.35);
-    pointer-events: none;
-  }
+    linear-gradient(to right, rgb(214 224 234 / 0.35) 1px, transparent 1px),
+    linear-gradient(to bottom, rgb(214 224 234 / 0.35) 1px, transparent 1px);
+  background-size: 32px 32px;
 }
 
 /* Textmarker-Strich hinter Text */

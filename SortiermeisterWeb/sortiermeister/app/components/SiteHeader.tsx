@@ -4,6 +4,7 @@ import { usePathname } from "next/navigation";
 
 const LINKS = [
   { href: "/", label: "Spielen" },
+  { href: "/algorithmen", label: "Algorithmen" },
   { href: "/leaderboard", label: "Bestenliste" },
 ];
 
@@ -12,8 +13,8 @@ export default function SiteHeader() {
   const active = (href: string) => (href === "/" ? pathname === "/" || pathname === "/game" : pathname.startsWith(href));
 
   return (
-    <header className="border-b-2 border-graphite/10 bg-sheet/85 backdrop-blur-sm">
-      <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-5 md:pl-16">
+    <header className="border-b border-graphite/10 bg-card/90 backdrop-blur-sm">
+      <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-6">
         <Link href="/" className="flex items-end gap-2.5 text-lg font-extrabold tracking-tight sm:text-xl">
           <Logo />
           Sortiermeister

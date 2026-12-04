@@ -11,30 +11,16 @@
  */
 import { NextResponse, type NextRequest } from "next/server";
 import { DIFFICULTIES } from "../../lib/difficulty";
+import { cleanName, createRateLimit, NAME_MAX } from "../../lib/rateLimit";
 
 const API_URL = process.env.API_URL || "http://localhost:8080";
 const API_NAMES: readonly string[] = DIFFICULTIES.map((d) => d.api);
 
-const NAME_MAX = 24;
 const TIME_MIN_MS = 300; // schneller kann kein Mensch 8 Zahlen sortieren
 const TIME_MAX_MS = 60 * 60 * 1000;
 
-/** Einfaches Limit: max. 10 Einträge pro Minute und IP (Speicher reicht für einen Klassenserver). */
-const POSTS_PER_MINUTE = 10;
-const recentPosts = new Map<string, number[]>();
-
-function tooManyPosts(ip: string): boolean {
-  const now = Date.now();
-  const list = (recentPosts.get(ip) ?? []).filter((t) => now - t < 60_000);
-  list.push(now);
-  recentPosts.set(ip, list);
-  if (recentPosts.size > 5000) recentPosts.clear(); // Speicher nicht volllaufen lassen
-  return list.length > POSTS_PER_MINUTE;
-}
-
-function clientIp(req: NextRequest): string {
-  return req.headers.get("x-forwarded-for")?.split(",")[0].trim() || req.headers.get("x-real-ip") || "unbekannt";
-}
+/** Max. 10 Einträge pro Minute und IP */
+const tooManyPosts = createRateLimit(10);
 
 const bad = (message: string, status = 400) => NextResponse.json({ error: message }, { status });
 
@@ -56,7 +42,7 @@ export async function GET(req: NextRequest) {
 }
 
 export async function POST(req: NextRequest) {
-  if (tooManyPosts(clientIp(req))) return bad("Zu viele Einträge, kurz warten", 429);
+  if (tooManyPosts(req)) return bad("Zu viele Einträge, kurz warten", 429);
 
   let body: unknown;
   try {
@@ -67,8 +53,8 @@ export async function POST(req: NextRequest) {
   const { name, time, difficulty } = (body ?? {}) as Record<string, unknown>;
 
   // Name: Text, 1 bis 24 Zeichen, keine Steuerzeichen
-  const cleanName = typeof name === "string" ? name.replace(/[\u0000-\u001f\u007f]/g, "").trim() : "";
-  if (!cleanName || cleanName.length > NAME_MAX) return bad(`Name muss 1 bis ${NAME_MAX} Zeichen haben`);
+  const clean = cleanName(name);
+  if (!clean) return bad(`Name muss 1 bis ${NAME_MAX} Zeichen haben`);
   if (typeof time !== "number" || !Number.isInteger(time) || time < TIME_MIN_MS || time > TIME_MAX_MS) {
     return bad("Ungültige Zeit");
   }
@@ -80,7 +66,7 @@ export async function POST(req: NextRequest) {
       headers: { "Content-Type": "application/json" },
       // Nur die geprüften Felder weitergeben, nichts anderes aus der Anfrage
       body: JSON.stringify({
-        name: cleanName,
+        name: clean,
         time,
         difficulty,
         achievedAt: new Date().toISOString().split("T")[0],

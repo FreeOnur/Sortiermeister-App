@@ -1,6 +1,6 @@
 "use client";
 /**
- * Speichert, wer spielt und mit welchen Einstellungen (Name, Algorithmus, Stufe).
+ * Speichert, wer spielt und mit welchen Einstellungen (Name, Algorithmus, Stufe, Foto-Zustimmung).
  * Liegt zusätzlich im sessionStorage, damit ein Neuladen der Spielseite
  * den Spieler nicht zurück auf die Startseite wirft.
  */
@@ -12,6 +12,8 @@ export type SessionData = {
   playerName: string;
   algorithm: AlgorithmId;
   difficulty: DifficultyId;
+  /** true = Fotos erlaubt, false = abgelehnt. Muss vor dem Spiel gewählt werden. */
+  photoConsent: boolean;
 };
 
 type SessionContextType = {
@@ -22,7 +24,7 @@ type SessionContextType = {
   clearSession: () => void;
 };
 
-const STORAGE_KEY = "sortiermeister:session:v2";
+const STORAGE_KEY = "sortiermeister:session:v3";
 const SessionContext = createContext<SessionContextType | undefined>(undefined);
 
 function readStored(): SessionData | null {
@@ -30,8 +32,8 @@ function readStored(): SessionData | null {
     const raw = JSON.parse(sessionStorage.getItem(STORAGE_KEY) ?? "null");
     const algorithm = parseAlgorithmId(raw?.algorithm);
     const difficulty = parseDifficultyId(raw?.difficulty);
-    if (typeof raw?.playerName !== "string" || !algorithm || !difficulty) return null;
-    return { playerName: raw.playerName, algorithm, difficulty };
+    if (typeof raw?.playerName !== "string" || !algorithm || !difficulty || typeof raw?.photoConsent !== "boolean") return null;
+    return { playerName: raw.playerName, algorithm, difficulty, photoConsent: raw.photoConsent };
   } catch {
     return null;
   }

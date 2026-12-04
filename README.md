@@ -40,6 +40,16 @@ Dann ist das Spiel unter `http://<server-ip>:3000` erreichbar. Anderer Port: `SO
 
 Update: `git pull`, dann denselben Befehl nochmal.
 
+## Fotos: Wer hat zugestimmt?
+
+Vor jedem Spiel muss man bei „Fotos“ **Ja** oder **Nein** wählen, vorher startet das Spiel nicht. Die Entscheidung wird mit Name, Uhrzeit und Textfassung gespeichert. Im Spiel steht oben „Fotos erlaubt“ oder „Keine Fotos“, damit man es beim Fotografieren sofort sieht. Den vollen Text gibt es unter `/fotos`. Text und Zwecke ändert man in `app/lib/photoConsent.ts` (dabei `PHOTO_CONSENT_VERSION` aufs neue Datum setzen).
+
+Die Liste ist absichtlich **nicht** über die Website abrufbar. Auf dem Server, neueste zuerst (pro Name zählt die neueste Entscheidung):
+
+```bash
+docker compose -p sortiermeister exec -T web wget -qO- http://api:8080/api/PhotoConsent
+```
+
 ## Starten
 
 **Alles mit Docker** (lokal):
@@ -92,6 +102,8 @@ app/
 │   ├── algorithms/              Bubble Sort, Insertion Sort (liefern Schritt für Schritt)
 │   └── components/              Bahn, Stoppuhr, Ergebnis-Fenster
 ├── leaderboard/                 Bestenliste mit Tab pro Stufe
+├── algorithmen/                 Sortierverfahren ansehen und üben (learnSteps.ts = Schritte + Erklärungen)
+├── fotos/                       voller Text zur Foto-Zustimmung
 ├── contexts/SessionContext.tsx  wer spielt, mit welchen Einstellungen
 └── lib/
     ├── difficulty.ts            DIE Liste der Stufen (Name + Bot-Tempo)

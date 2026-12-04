@@ -74,15 +74,15 @@ export default function ResultDialog({
             ref={againRef}
             type="button"
             onClick={onAgain}
-            className="h-14 rounded-tile bg-ink text-lg font-bold text-white shadow-[0_4px_0_0_#172d8a] transition-[transform,box-shadow] hover:-translate-y-0.5 active:translate-y-1 active:shadow-none"
+            className="h-14 rounded-tile bg-ink text-lg font-bold text-white transition-transform active:scale-[0.98]"
           >
             Nochmal spielen
           </button>
           <div className="grid grid-cols-2 gap-2">
-            <Link href={`/leaderboard?stufe=${difficulty.id}`} className="flex h-12 items-center justify-center rounded-tile font-semibold ring-2 ring-graphite/12 hover:ring-graphite/30">
+            <Link href={`/leaderboard?stufe=${difficulty.id}`} className="flex h-12 items-center justify-center rounded-tile font-semibold ring-1 ring-graphite/15 transition-transform active:scale-[0.98]">
               Bestenliste
             </Link>
-            <Link href="/" className="flex h-12 items-center justify-center rounded-tile font-semibold ring-2 ring-graphite/12 hover:ring-graphite/30">
+            <Link href="/" className="flex h-12 items-center justify-center rounded-tile font-semibold ring-1 ring-graphite/15 transition-transform active:scale-[0.98]">
               Stufe ändern
             </Link>
           </div>

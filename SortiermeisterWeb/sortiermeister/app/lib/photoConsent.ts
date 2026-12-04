@@ -1,0 +1,20 @@
+/**
+ * Text der Foto-Zustimmung. HIER anpassen, wofür die Fotos verwendet werden.
+ * Wenn sich der Text ändert, VERSION auf das heutige Datum setzen: Jede gespeicherte
+ * Entscheidung merkt sich die Version, damit klar ist, welchem Text zugestimmt wurde.
+ */
+export const PHOTO_CONSENT_VERSION = "2026-12-04";
+
+/** Wer die Fotos verwendet und wo man widerrufen kann. */
+export const PHOTO_CONSENT_CONTACT = "das Sortiermeister-Projektteam (Onur)";
+
+/** Wofür die Fotos verwendet werden dürfen. */
+export const PHOTO_CONSENT_PURPOSES = [
+  "in Präsentationen und in der Dokumentation des Projekts Sortiermeister",
+  "auf Plakaten und Aushängen in der Schule",
+  "auf der Website und den Social-Media-Kanälen des Projekts",
+];
+
+/** Kurzfassung direkt neben der Auswahl auf der Startseite. */
+export const PHOTO_CONSENT_SHORT =
+  "Beim Spielen machen wir manchmal Fotos. Dürfen wir Fotos, auf denen du zu sehen bist, für das Projekt verwenden?";

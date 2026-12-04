@@ -21,6 +21,8 @@ type BarsProps = {
   selected?: number | null;
   /** Die zwei Felder, die der Bot gerade vergleicht */
   comparing?: readonly [number, number] | null;
+  /** Felder, die schon fertig sind (nur Demo, blau hervorgehoben) */
+  settled?: readonly number[];
   /** Antippen eines Feldes. Wenn gesetzt, ist die Reihe bedienbar. */
   onPick?: (index: number) => void;
   /** Ein Feld auf ein anderes gezogen */
@@ -32,7 +34,7 @@ type BarsProps = {
 /** Ab so vielen Pixeln Bewegung zählt es als Ziehen statt Tippen */
 const DRAG_THRESHOLD = 8;
 
-export default function Bars({ tiles, variant, selected = null, comparing = null, onPick, onSwap, disabled, className = "" }: BarsProps) {
+export default function Bars({ tiles, variant, selected = null, comparing = null, settled = [], onPick, onSwap, disabled, className = "" }: BarsProps) {
   const sortedValues = tiles.map((t) => t.value).sort((a, b) => a - b);
   const interactive = Boolean(onPick);
 
@@ -103,7 +105,9 @@ export default function Bars({ tiles, variant, selected = null, comparing = null
                   : "border-2 border-redpen/45 bg-card text-redpen"
               : isCompared
                 ? "border-2 border-redpen bg-redpen text-white"
-                : "border-2 border-graphite/25 bg-card text-graphite/70";
+                : settled.includes(index)
+                  ? "border-2 border-ink/50 bg-ink/10 text-ink"
+                  : "border-2 border-graphite/25 bg-card text-graphite/70";
 
         const bar = (
           <motion.div

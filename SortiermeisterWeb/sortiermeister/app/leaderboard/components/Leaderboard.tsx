@@ -41,8 +41,8 @@ export default function Leaderboard({ difficulty }: { difficulty?: DifficultyId 
   const tabs = [{ id: undefined, label: "Alle" }, ...DIFFICULTIES.map((d) => ({ id: d.id, label: d.label }))];
 
   return (
-    <div className="mx-auto flex w-full max-w-4xl flex-1 flex-col gap-6 px-5 py-10 md:pl-16 sm:py-14">
-      <h1 className="text-[clamp(2.75rem,7vw,4.5rem)] font-extrabold leading-none tracking-[-0.035em]">Bestenliste</h1>
+    <div className="mx-auto flex w-full max-w-4xl flex-1 flex-col gap-6 px-6 py-8 sm:py-12">
+      <h1 className="text-[clamp(2.25rem,5vw,3.5rem)] font-extrabold leading-none tracking-[-0.03em]">Bestenliste</h1>
 
       <nav aria-label="Schwierigkeit">
         <ul className="grid grid-cols-3 gap-1 rounded-tile bg-card p-1 shadow-sheet ring-1 ring-graphite/10 sm:flex">

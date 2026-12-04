@@ -28,7 +28,7 @@ export default function GamePage() {
 
   if (!session) return null;
   // key: neue Einstellungen = komplett neues Spiel
-  return <Race key={`${session.playerName}-${session.algorithm}-${session.difficulty}`} session={session} />;
+  return <Race key={`${session.playerName}-${session.algorithm}-${session.difficulty}-${session.photoConsent}`} session={session} />;
 }
 
 function Race({ session }: { session: SessionData }) {
@@ -64,11 +64,19 @@ function Race({ session }: { session: SessionData }) {
   const playing = phase === "playing";
 
   return (
-    <div className="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-6 px-3 py-5 sm:px-5 sm:py-6 md:pl-16">
-      <div className="flex flex-wrap items-end justify-between gap-4 rounded-tile bg-card px-4 py-3 shadow-sheet ring-1 ring-graphite/10 sm:px-6">
+    <div className="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-6 px-4 py-5 sm:px-6 sm:py-6">
+      <div className="flex flex-wrap items-center justify-between gap-4 rounded-tile bg-card px-5 py-3 shadow-sheet ring-1 ring-graphite/5 sm:px-6">
         <div className="flex flex-col">
           <span className="text-xl font-extrabold tracking-tight">{session.playerName}</span>
           <span className="text-sm text-pencil">{difficulty.label}, Bot alle {formatBotStep(difficulty.botStepMs)}</span>
+          {/* Für die Person mit der Kamera: auf einen Blick sehen, ob fotografiert werden darf */}
+          <span
+            className={`mt-1 w-fit rounded-full px-2.5 py-0.5 text-xs font-semibold ${
+              session.photoConsent ? "bg-ink/10 text-ink" : "bg-redpen/10 text-redpen"
+            }`}
+          >
+            {session.photoConsent ? "Fotos erlaubt" : "Keine Fotos"}
+          </span>
         </div>
         <span
           className={`text-4xl font-bold transition-colors sm:text-5xl ${playing ? "text-ink" : "text-graphite"}`}
@@ -87,7 +95,7 @@ function Race({ session }: { session: SessionData }) {
             onPick={race.pick}
             onSwap={race.swapTiles}
             disabled={!playing}
-            className="h-[clamp(180px,32svh,320px)]"
+            className="h-[clamp(200px,38svh,380px)]"
           />
           <p className="min-h-5 text-sm text-pencil" aria-live="polite">
             {playing && (race.selected === null ? "Antippen oder auf einen anderen Balken ziehen" : "Jetzt den Balken zum Tauschen antippen")}

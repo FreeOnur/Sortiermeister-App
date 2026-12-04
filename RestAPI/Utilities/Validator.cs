@@ -27,5 +27,23 @@ namespace RestAPI.Utilities
             if (record.Difficulty.HasValue && !Enum.IsDefined(record.Difficulty.Value))
                 throw new ArgumentException("Difficulty must be Easy, Medium, Hard or SuperHard.", nameof(record.Difficulty));
         }
+
+        public const int MaxTextVersionLength = 20;
+
+        public static void ValidatePhotoConsent(CreatePhotoConsentDto consent)
+        {
+            if (consent == null)
+                throw new ArgumentNullException(nameof(consent), "PhotoConsent cannot be null.");
+
+            if (string.IsNullOrWhiteSpace(consent.Name))
+                throw new ArgumentException("Name must not be empty.", nameof(consent.Name));
+
+            if (consent.Name.Length > MaxNameLength || consent.Name.Any(char.IsControl))
+                throw new ArgumentException($"Name must have at most {MaxNameLength} normal characters.", nameof(consent.Name));
+
+            if (string.IsNullOrWhiteSpace(consent.TextVersion) || consent.TextVersion.Length > MaxTextVersionLength
+                || consent.TextVersion.Any(char.IsControl))
+                throw new ArgumentException("TextVersion is invalid.", nameof(consent.TextVersion));
+        }
     }
 }

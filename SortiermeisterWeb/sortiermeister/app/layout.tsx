@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import Link from "next/link";
 // Schriften liegen lokal im Projekt (npm-Paket), kein Google-Server nötig.
 import "@fontsource-variable/bricolage-grotesque";
 import "@fontsource-variable/jetbrains-mono";
@@ -24,6 +25,15 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
           <SessionProvider>
             <SiteHeader />
             <main className="flex flex-1 flex-col">{children}</main>
+            {/* Unauffällig: wer es genau wissen will, findet hier den Datenschutz */}
+            <footer className="mx-auto flex w-full max-w-6xl justify-end gap-4 px-6 pb-4 pt-8 text-xs text-pencil/70">
+              <Link href="/fotos" className="py-2 hover:underline">
+                Fotos
+              </Link>
+              <Link href="/datenschutz" className="py-2 hover:underline">
+                Datenschutz
+              </Link>
+            </footer>
           </SessionProvider>
         </MotionProvider>
       </body>

@@ -1,6 +1,7 @@
 /**
- * /zustimmungen: Wer hat bei den Fotos Ja oder Nein gesagt? Nur mit Passwort, nur lesen.
- * Steht absichtlich nicht im Menü. Pro Name zählt die neueste Entscheidung.
+ * /admin: Admin-Panel, nur mit Passwort. Steht absichtlich nicht im Menü.
+ *  - Einstellungen: welche Algorithmen der Bot haben darf (Standard: nur Bubble Sort).
+ *  - Foto-Zustimmungen: wer Ja oder Nein gesagt hat (nur lesen). Pro Name zählt die neueste.
  */
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
@@ -13,21 +14,39 @@ import {
   latestPerName,
   verifyToken,
 } from "../lib/adminAuth";
+import { getBotAlgorithms } from "../lib/settings";
+import { ALGORITHM_IDS, ALGORITHMS } from "../game/algorithms";
 
-export const metadata: Metadata = { title: "Zustimmungen", robots: { index: false, follow: false } };
+export const metadata: Metadata = { title: "Admin", robots: { index: false, follow: false } };
 export const dynamic = "force-dynamic";
 
-export default async function ZustimmungenPage({ searchParams }: { searchParams: Promise<{ fehler?: string }> }) {
-  const { fehler } = await searchParams;
+export default async function AdminPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ fehler?: string; einstellungen?: string }>;
+}) {
+  const { fehler, einstellungen } = await searchParams;
   const loggedIn = verifyToken((await cookies()).get(ADMIN_COOKIE)?.value);
 
   return (
     <div className="mx-auto flex w-full max-w-4xl flex-1 flex-col gap-6 px-6 py-8 sm:py-12">
-      <h1 className="text-[clamp(2.25rem,5vw,3.5rem)] font-extrabold leading-none tracking-[-0.03em]">Zustimmungen</h1>
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <h1 className="text-[clamp(2.25rem,5vw,3.5rem)] font-extrabold leading-none tracking-[-0.03em]">Admin</h1>
+        {loggedIn && adminEnabled() && (
+          <form action="/api/admin/logout" method="post">
+            <button type="submit" className="h-11 rounded-tile px-4 font-semibold text-pencil ring-1 ring-graphite/15">
+              Abmelden
+            </button>
+          </form>
+        )}
+      </div>
       {!adminEnabled() ? (
         <Card>Diese Seite ist aus. Auf dem Server fehlt SORTIERMEISTER_ADMIN_PASSWORD in der .env (siehe README).</Card>
       ) : loggedIn ? (
-        <ConsentList />
+        <>
+          <Settings status={einstellungen} />
+          <ConsentList />
+        </>
       ) : (
         <Login error={fehler} />
       )}
@@ -61,6 +80,35 @@ function Login({ error }: { error?: string }) {
   );
 }
 
+async function Settings({ status }: { status?: string }) {
+  const enabled = await getBotAlgorithms();
+  return (
+    <form action="/api/admin/settings" method="post" className="flex flex-col gap-4 rounded-tile bg-card p-6 shadow-sheet ring-1 ring-graphite/5">
+      <h2 className="text-2xl font-extrabold tracking-tight">Bot-Algorithmen</h2>
+      <p className="text-pencil">Was man auf der Startseite wählen kann. Nur einer = keine Auswahl, der Bot nimmt immer diesen.</p>
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+        {ALGORITHM_IDS.map((id) => (
+          <label
+            key={id}
+            className="flex h-14 cursor-pointer items-center gap-3 rounded-tile border border-graphite/12 px-4 font-semibold has-[:checked]:border-ink has-[:checked]:bg-ink/[0.05] has-[:checked]:text-ink"
+          >
+            <input type="checkbox" name="algo" value={id} defaultChecked={enabled.includes(id)} className="size-5 accent-ink" />
+            {ALGORITHMS[id].label}
+          </label>
+        ))}
+      </div>
+      <div className="flex flex-wrap items-center gap-3">
+        <button type="submit" className="h-12 rounded-tile bg-ink px-6 font-bold text-white transition-transform active:scale-[0.98]">
+          Speichern
+        </button>
+        {status === "ok" && <span className="font-semibold text-ink">Gespeichert.</span>}
+        {status === "leer" && <span className="text-redpen">Mindestens einen auswählen.</span>}
+        {status === "fehler" && <span className="text-redpen">Speichern hat nicht geklappt.</span>}
+      </div>
+    </form>
+  );
+}
+
 async function ConsentList() {
   let rows: ReturnType<typeof latestPerName>;
   try {
@@ -72,6 +120,7 @@ async function ConsentList() {
 
   return (
     <>
+      <h2 className="mt-4 text-2xl font-extrabold tracking-tight">Foto-Zustimmungen</h2>
       <div className="flex flex-wrap items-center gap-3">
         <span className="rounded-full bg-ink/10 px-3 py-1 font-semibold text-ink">{yes} Ja</span>
         <span className="rounded-full bg-redpen/10 px-3 py-1 font-semibold text-redpen">{rows.length - yes} Nein</span>
@@ -79,11 +128,6 @@ async function ConsentList() {
           <a href="/api/admin/consents" className="flex h-11 items-center rounded-tile bg-card px-4 font-semibold ring-1 ring-graphite/15">
             Als CSV laden
           </a>
-          <form action="/api/admin/logout" method="post">
-            <button type="submit" className="h-11 rounded-tile px-4 font-semibold text-pencil">
-              Abmelden
-            </button>
-          </form>
         </div>
       </div>
 

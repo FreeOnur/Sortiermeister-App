@@ -3,7 +3,7 @@ import { NextResponse } from "next/server";
 import { ADMIN_COOKIE, cookieOptions } from "../../../lib/adminAuth";
 
 export async function POST() {
-  const res = new NextResponse(null, { status: 303, headers: { Location: "/zustimmungen" } });
+  const res = new NextResponse(null, { status: 303, headers: { Location: "/admin" } });
   res.cookies.set(ADMIN_COOKIE, "", cookieOptions(0));
   return res;
 }

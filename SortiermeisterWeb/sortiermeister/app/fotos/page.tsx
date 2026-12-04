@@ -22,7 +22,12 @@ export default function FotosPage() {
         <Row title="Deine Rechte">
           Auskunft und Löschung jederzeit. Beschwerde: Datenschutzbehörde (dsb.gv.at). Grundlage: Art. 6 Abs. 1 lit. a DSGVO.
         </Row>
-        <p className="text-sm text-pencil">Fassung vom {version}</p>
+        <p className="text-sm text-pencil">
+          Fassung vom {version} ·{" "}
+          <Link href="/datenschutz" className="underline underline-offset-2">
+            Alles ganz genau: Datenschutz
+          </Link>
+        </p>
       </dl>
 
       <Link href="/" className="flex h-12 w-fit items-center rounded-tile bg-ink px-6 font-bold text-white transition-transform active:scale-[0.98]">

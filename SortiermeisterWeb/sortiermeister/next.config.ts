@@ -8,6 +8,10 @@ const nextConfig: NextConfig = {
   outputFileTracingRoot: __dirname,
   turbopack: { root: __dirname },
   poweredByHeader: false,
+  // Alte Adresse der Zustimmungsliste
+  async redirects() {
+    return [{ source: "/zustimmungen", destination: "/admin", permanent: false }];
+  },
   // Sicherheits-Header für jede Seite
   async headers() {
     return [

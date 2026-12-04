@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { bubbleSort } from "../app/game/algorithms/bubbleSort";
 import { insertionSort } from "../app/game/algorithms/insertionSort";
-import { countInPlace, createTiles, isSorted, swap, TILE_COUNT } from "../app/lib/numbers";
+import { countInPlace, countInversions, createTiles, isFairStart, isSorted, minSwaps, swap, TILE_COUNT } from "../app/lib/numbers";
 import { formatDuration, parseTimeSpan } from "../app/lib/time";
 import { DIFFICULTIES, difficultyFromApi, parseDifficultyId } from "../app/lib/difficulty";
 
@@ -42,6 +42,43 @@ describe("Zahlen", () => {
       expect(Math.max(...values)).toBeLessThanOrEqual(50);
       expect(isSorted(t)).toBe(false);
     }
+  });
+
+  it("jede Runde ist fair: nicht fast sortiert, nicht fast umgekehrt", () => {
+    for (let i = 0; i < 2000; i++) {
+      const t = createTiles();
+      expect(isFairStart(t)).toBe(true);
+      expect(countInPlace(t)).toBeLessThanOrEqual(2);
+      expect(minSwaps(t)).toBeGreaterThanOrEqual(4);
+    }
+  });
+
+  it("ist wirklich zufällig: alle Werte kommen vor, keine Position bevorzugt, keine Wiederholung", () => {
+    const N = 20000;
+    const counts = new Array(51).fill(0);
+    const posSum = new Array(TILE_COUNT).fill(0);
+    const seen = new Set<string>();
+    for (let i = 0; i < N; i++) {
+      const t = createTiles();
+      seen.add(t.map((x) => x.value).join());
+      t.forEach((x, p) => {
+        counts[x.value]++;
+        posSum[p] += x.value;
+      });
+    }
+    const expected = (N * TILE_COUNT) / 50;
+    for (let v = 1; v <= 50; v++) expect(Math.abs(counts[v] - expected) / expected).toBeLessThan(0.08);
+    // Mittelwert pro Position nahe 25,5; leichte Abweichung ist durch die Fairness-Regel gewollt
+    for (const sum of posSum) expect(Math.abs(sum / N - 25.5)).toBeLessThan(2.5);
+    expect(seen.size).toBeGreaterThan(N * 0.999);
+  });
+
+  it("misst Inversionen und Mindest-Tausche richtig", () => {
+    expect(countInversions(tiles(1, 2, 3))).toBe(0);
+    expect(countInversions(tiles(3, 2, 1))).toBe(3);
+    expect(minSwaps(tiles(1, 2, 3, 4))).toBe(0);
+    expect(minSwaps(tiles(2, 1, 4, 3))).toBe(2);
+    expect(minSwaps(tiles(4, 1, 2, 3))).toBe(3);
   });
 
   it("zählt Felder am richtigen Platz und tauscht ohne Original zu ändern", () => {

@@ -3,7 +3,8 @@ import Link from "next/link";
 import { useEffect, useRef } from "react";
 import { motion } from "framer-motion";
 import { formatDuration } from "../../lib/time";
-import type { Difficulty } from "../../lib/difficulty";
+import { DIFFICULTIES, type Difficulty, type DifficultyId } from "../../lib/difficulty";
+import { useSession } from "../../contexts/SessionContext";
 
 export type SaveState = "idle" | "saving" | "saved" | "error";
 
@@ -15,6 +16,7 @@ export default function ResultDialog({
   difficulty,
   saveState,
   onAgain,
+  onDifficulty,
 }: {
   won: boolean;
   timeMs: number | null;
@@ -22,7 +24,9 @@ export default function ResultDialog({
   difficulty: Difficulty;
   saveState: SaveState;
   onAgain: () => void;
+  onDifficulty: (id: DifficultyId) => void;
 }) {
+  const { clearSession } = useSession();
   const againRef = useRef<HTMLButtonElement>(null);
   useEffect(() => againRef.current?.focus(), []);
 
@@ -58,7 +62,7 @@ export default function ResultDialog({
             </tbody>
           </table>
         ) : (
-          <p className="mt-4 leading-relaxed text-pencil">Neue Zahlen, neues Glück. Tipp: Hol zuerst die kleinste Zahl ganz nach links, dann die nächste.</p>
+          <p className="mt-3 text-pencil">Tipp: Erst die kleinste Zahl nach links.</p>
         )}
 
         {won && (
@@ -78,12 +82,27 @@ export default function ResultDialog({
           >
             Nochmal spielen
           </button>
+          <div role="radiogroup" aria-label="Stufe" className="grid grid-cols-4 gap-1 rounded-tile bg-sheet p-1 ring-1 ring-graphite/10">
+            {DIFFICULTIES.map((d) => (
+              <button
+                key={d.id}
+                type="button"
+                role="radio"
+                aria-checked={d.id === difficulty.id}
+                onClick={() => (d.id === difficulty.id ? onAgain() : onDifficulty(d.id))}
+                className="h-11 rounded-[9px] px-1 text-sm font-semibold text-pencil transition-colors aria-checked:bg-card aria-checked:text-ink aria-checked:shadow-sm"
+              >
+                {d.label}
+              </button>
+            ))}
+          </div>
           <div className="grid grid-cols-2 gap-2">
             <Link href={`/leaderboard?stufe=${difficulty.id}`} className="flex h-12 items-center justify-center rounded-tile font-semibold ring-1 ring-graphite/15 transition-transform active:scale-[0.98]">
               Bestenliste
             </Link>
-            <Link href="/" className="flex h-12 items-center justify-center rounded-tile font-semibold ring-1 ring-graphite/15 transition-transform active:scale-[0.98]">
-              Stufe ändern
+            {/* Neuer Spieler: Name und Foto-Antwort vergessen, damit die nächste Person neu gefragt wird */}
+            <Link href="/" onClick={clearSession} className="flex h-12 items-center justify-center rounded-tile font-semibold ring-1 ring-graphite/15 transition-transform active:scale-[0.98]">
+              Neuer Spieler
             </Link>
           </div>
         </div>

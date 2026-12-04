@@ -1,9 +1,13 @@
+# NOTFALL / LOKAL: startet Sortiermeister nur für diesen Rechner (127.0.0.1), getrennt vom Server-Betrieb.
+# Am einfachsten:  ./start-lokal.sh      (Linux/Mac)   bzw.   start-lokal.bat   (Windows)
+# Von Hand:        docker compose -p sortiermeister-lokal up -d --build
+# Port ändern:     SORTIERMEISTER_LOCAL_PORT=3005 davor schreiben
+# Eigener Projektname = eigene Container und eigene Datenbank, der Server-Betrieb bleibt unberührt.
 services:
   api:
     build:
       context: .
-      dockerfile: RestAPI/Dockerfile
-    # API nur intern; die Website leitet /api/records weiter
+      dockerfile: RestAPI/Dockerfile.production
     expose:
       - "8080"
     environment:
@@ -13,20 +17,36 @@ services:
       - sortiermeister-db:/app/data
     networks:
       - sortiermeister-network
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
 
   web:
     build:
       context: SortiermeisterWeb/sortiermeister
       dockerfile: Dockerfile
     ports:
-      - "3000:3000"
+      # nur von diesem Rechner aus erreichbar
+      - "127.0.0.1:${SORTIERMEISTER_LOCAL_PORT:-3000}:3000"
     environment:
       - API_URL=http://api:8080
       - NODE_ENV=production
+      - ADMIN_PASSWORD=${SORTIERMEISTER_ADMIN_PASSWORD:-}
     depends_on:
       - api
     networks:
       - sortiermeister-network
+    restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /tmp
+      - /app/.next/cache
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
 
 networks:
   sortiermeister-network:

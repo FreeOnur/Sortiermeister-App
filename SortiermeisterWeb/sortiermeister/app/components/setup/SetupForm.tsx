@@ -9,11 +9,12 @@ import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { useSession } from "../../contexts/SessionContext";
 import { ALGORITHMS, type AlgorithmId } from "../../game/algorithms";
-import { DEFAULT_DIFFICULTY, DIFFICULTIES, formatBotStep, type DifficultyId } from "../../lib/difficulty";
+import { DEFAULT_DIFFICULTY, DIFFICULTIES, type DifficultyId } from "../../lib/difficulty";
 import { sendPhotoConsent } from "../../lib/api/consent";
 import ConsentDialog from "./ConsentDialog";
 
-export default function SetupForm() {
+/** botAlgorithms: was im Admin-Panel erlaubt ist. Nur einer = keine Auswahl anzeigen. */
+export default function SetupForm({ botAlgorithms }: { botAlgorithms: AlgorithmId[] }) {
   const router = useRouter();
   const { session, ready, setSession } = useSession();
 
@@ -24,7 +25,9 @@ export default function SetupForm() {
   const [asking, setAsking] = useState(false);
   const [sending, setSending] = useState(false);
   const name = nameDraft ?? session?.playerName ?? "";
-  const algorithm = algorithmDraft ?? session?.algorithm ?? "bubble";
+  const wanted = algorithmDraft ?? session?.algorithm;
+  // Im Admin-Panel abgeschaltet? Dann den ersten erlaubten nehmen.
+  const algorithm = wanted && botAlgorithms.includes(wanted) ? wanted : botAlgorithms[0];
   const difficulty = difficultyDraft ?? session?.difficulty ?? DEFAULT_DIFFICULTY;
 
   const trimmed = name.trim();
@@ -82,7 +85,7 @@ export default function SetupForm() {
           {DIFFICULTIES.map((d, i) => (
             <label
               key={d.id}
-              className="group flex min-h-20 cursor-pointer flex-col gap-2 rounded-tile border border-graphite/12 bg-card p-4 transition-[colors,transform] active:scale-[0.98] has-[:checked]:border-ink has-[:checked]:bg-ink/[0.05] has-[:checked]:ring-1 has-[:checked]:ring-ink has-[:focus-visible]:outline-3 has-[:focus-visible]:outline-ink"
+              className="group flex min-h-16 cursor-pointer flex-col justify-center gap-2 rounded-tile border border-graphite/12 bg-card p-4 transition-[colors,transform] active:scale-[0.98] has-[:checked]:border-ink has-[:checked]:bg-ink/[0.05] has-[:checked]:ring-1 has-[:checked]:ring-ink has-[:focus-visible]:outline-3 has-[:focus-visible]:outline-ink"
             >
               <input
                 type="radio"
@@ -96,18 +99,16 @@ export default function SetupForm() {
                 <span className="text-lg font-extrabold leading-tight group-has-[:checked]:text-ink">{d.label}</span>
                 <Meter level={i + 1} />
               </span>
-              <span className="mt-auto whitespace-nowrap font-mono text-xs text-pencil tabular">
-                Bot alle {formatBotStep(d.botStepMs)}
-              </span>
             </label>
           ))}
         </div>
       </fieldset>
 
+      {botAlgorithms.length > 1 && (
       <fieldset className="flex flex-col">
         <legend className="mb-2 font-semibold">Der Bot sortiert mit</legend>
-        <div className="grid grid-cols-2 gap-1 rounded-tile bg-sheet p-1 ring-1 ring-graphite/10">
-          {(Object.keys(ALGORITHMS) as AlgorithmId[]).map((id) => (
+        <div className="grid grid-cols-2 gap-1 rounded-tile bg-sheet p-1 ring-1 ring-graphite/10 sm:grid-cols-3">
+          {botAlgorithms.map((id) => (
             <label
               key={id}
               className="flex h-12 cursor-pointer items-center justify-center rounded-[9px] font-semibold text-pencil transition-colors has-[:checked]:bg-card has-[:checked]:text-graphite has-[:checked]:shadow-sm has-[:focus-visible]:outline-3 has-[:focus-visible]:outline-ink"
@@ -125,6 +126,7 @@ export default function SetupForm() {
           ))}
         </div>
       </fieldset>
+      )}
 
       <button
         type="submit"

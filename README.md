@@ -40,27 +40,44 @@ Dann ist das Spiel unter `http://<server-ip>:3000` erreichbar. Anderer Port: `SO
 
 Update: `git pull`, dann denselben Befehl nochmal.
 
-## Fotos: Wer hat zugestimmt?
+## Notfall: lokal starten
 
-Beim Klick auf „Spiel starten“ fragt ein Popup: **Fotos ja oder nein?** Ohne Antwort startet das Spiel nicht. Die Entscheidung wird mit Name, Uhrzeit und Textfassung gespeichert. Im Spiel steht oben „Fotos erlaubt“ oder „Keine Fotos“. Zwecke und Kontakt ändert man in `app/lib/photoConsent.ts` (dabei `PHOTO_CONSENT_VERSION` aufs neue Datum setzen). Kurztext für alle: `/fotos`.
+Wenn auf dem Server oder mit dem Link etwas nicht geht: Repo klonen und einen Befehl ausführen. Braucht nur Docker. Läuft nur auf dem eigenen Rechner (`127.0.0.1`), mit eigenen Containern und eigener Datenbank, der Server-Betrieb bleibt unberührt.
 
-**Liste ansehen:** `http://<server-ip>:3000/zustimmungen` (steht nicht im Menü). Nur lesen, mit Passwort, pro Name die neueste Entscheidung, Download als CSV für Excel. Das Passwort steht nur auf dem Server in `.env`:
+```bash
+./start-lokal.sh            # Linux/Mac: nimmt Port 3000 oder den nächsten freien, zeigt die Adresse
+./start-lokal.sh stop       # stoppen
+./start-lokal.sh logs       # Fehler ansehen
+```
+
+Windows: Doppelklick auf `start-lokal.bat` (braucht Docker Desktop). Ohne Docker: `start-sortiermeister.bat` (braucht .NET 8 SDK und Node.js).
+
+## Admin-Panel (`/admin`)
+
+`http://<server-ip>:3000/admin`, steht nicht im Menü, nur mit Passwort:
+
+- **Bot-Algorithmen**: welche Algorithmen man auf der Startseite für den Bot wählen kann. Standard: nur Bubble Sort, dann gibt es gar keine Auswahl. Mehrere angehakt = Auswahl erscheint.
+- **Foto-Zustimmungen**: wer Ja oder Nein gesagt hat (nur lesen), pro Name die neueste Entscheidung, Download als CSV für Excel.
+
+Das Passwort steht nur auf dem Server in `.env` (nie im Repo):
 
 ```
 SORTIERMEISTER_ADMIN_PASSWORD=<mind. 8 Zeichen>
 ```
 
-Ohne diese Zeile ist die Seite aus. Passwort ändern: Zeile anpassen, dann `docker compose -f docker-compose.production.yml -p sortiermeister up -d web`. Danach sind alle alten Anmeldungen ungültig.
+Ohne diese Zeile ist das Admin-Panel aus. Passwort ändern: Zeile anpassen, dann `docker compose -f docker-compose.production.yml -p sortiermeister up -d web`. Alte Anmeldungen sind danach ungültig.
+
+## Fotos
+
+Beim Klick auf „Spiel starten“ fragt ein Popup: **Dürfen wir beim Spielen Fotos von dir machen und verwenden?** Ohne Antwort kein Spiel. Gespeichert werden Name, Ja/Nein, Uhrzeit und Textfassung. Im Spiel steht oben „Fotos erlaubt“ oder „Keine Fotos“. Zwecke, Kontakt und Verantwortlicher stehen in `app/lib/photoConsent.ts` (bei Änderungen `PHOTO_CONSENT_VERSION` aufs neue Datum setzen). Kurztext: `/fotos`, alles ganz genau: `/datenschutz` (unten im Footer verlinkt).
+
+## Zufallszahlen
+
+Jede Runde: 8 verschiedene Zahlen von 1 bis 50 (`app/lib/numbers.ts`). Damit die Bestenliste fair bleibt, gibt es keine fast sortierten oder fast umgekehrten Reihen: höchstens 2 Zahlen schon richtig, mindestens 4 Tausche nötig, 8 bis 20 vertauschte Paare. Geprüft mit 200.000 Runden: alle Werte gleich häufig, keine Position bevorzugt, keine Reihe doppelt (Tests in `tests/logic.test.ts`).
 
 ## Starten
 
-**Alles mit Docker** (lokal):
-
-```bash
-docker compose up --build
-```
-
-Dann http://localhost:3000 öffnen.
+**Alles mit Docker** (lokal): `./start-lokal.sh` (siehe „Notfall“ oben).
 
 **Windows, ohne Docker**: Doppelklick auf `start-sortiermeister.bat`. Öffnet API und Website in zwei Fenstern und dann den Browser. Braucht das .NET 8 SDK und Node.js.
 
@@ -104,9 +121,10 @@ app/
 │   ├── algorithms/              Bubble Sort, Insertion Sort (liefern Schritt für Schritt)
 │   └── components/              Bahn, Stoppuhr, Ergebnis-Fenster
 ├── leaderboard/                 Bestenliste mit Tab pro Stufe
-├── algorithmen/                 6 Sortierverfahren ansehen und üben, mit O-Notation (learnSteps.ts)
+├── algorithmen/                 6 Verfahren: ansehen, vergleichen, üben, O-Notation (learnSteps.ts)
 ├── fotos/                       Kurztext zur Foto-Zustimmung (Popup: components/setup/ConsentDialog.tsx)
-├── zustimmungen/                Liste wer zugestimmt hat (Passwort: lib/adminAuth.ts)
+├── admin/                       Admin-Panel: Bot-Algorithmen, Foto-Zustimmungen (Passwort: lib/adminAuth.ts)
+├── datenschutz/                 ausführliche Datenschutzerklärung
 ├── contexts/SessionContext.tsx  wer spielt, mit welchen Einstellungen
 └── lib/
     ├── difficulty.ts            DIE Liste der Stufen (Name + Bot-Tempo)

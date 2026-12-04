@@ -1,5 +1,5 @@
 /**
- * Anmeldung für die Seite /zustimmungen (nur lesen, nichts ändern).
+ * Anmeldung für die Seite /admin.
  *
  * Das Passwort kommt NUR aus der Umgebungsvariable ADMIN_PASSWORD (auf dem Server
  * in der .env als SORTIERMEISTER_ADMIN_PASSWORD, nie im Repo). Ist sie leer, ist die Seite aus.

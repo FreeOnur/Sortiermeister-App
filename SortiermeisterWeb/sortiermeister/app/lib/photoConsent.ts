@@ -5,6 +5,16 @@
  */
 export const PHOTO_CONSENT_VERSION = "2026-12-04";
 
+/**
+ * Verantwortlich im Sinne der DSGVO (steht auf /datenschutz). BITTE ANPASSEN:
+ * Name der Schule bzw. der verantwortlichen Person, Adresse, E-Mail.
+ */
+export const PRIVACY_CONTROLLER = {
+  name: "Projektteam Sortiermeister",
+  address: "(Schule / Adresse hier eintragen)",
+  email: "(E-Mail hier eintragen)",
+};
+
 /** Wer die Fotos verwendet und wo man widerrufen kann. */
 export const PHOTO_CONSENT_CONTACT = "das Sortiermeister-Projektteam (Onur)";
 

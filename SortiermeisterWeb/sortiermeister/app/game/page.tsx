@@ -14,7 +14,7 @@ import Bars from "../components/Bars";
 import Lane from "./components/Lane";
 import Stopwatch from "./components/Stopwatch";
 import ResultDialog, { type SaveState } from "./components/ResultDialog";
-import { formatBotStep, getDifficulty } from "../lib/difficulty";
+import { getDifficulty, type DifficultyId } from "../lib/difficulty";
 import { countInPlace, TILE_COUNT } from "../lib/numbers";
 import { sendWinnerRecord } from "../lib/api/winnerRecords";
 
@@ -32,6 +32,7 @@ export default function GamePage() {
 }
 
 function Race({ session }: { session: SessionData }) {
+  const { setSession } = useSession();
   const difficulty = getDifficulty(session.difficulty);
   const race = useSortRace({ algorithm: session.algorithm, botStepMs: difficulty.botStepMs });
   const [saveState, setSaveState] = useState<SaveState>("idle");
@@ -68,7 +69,7 @@ function Race({ session }: { session: SessionData }) {
       <div className="flex flex-wrap items-center justify-between gap-4 rounded-tile bg-card px-5 py-3 shadow-sheet ring-1 ring-graphite/5 sm:px-6">
         <div className="flex flex-col">
           <span className="text-xl font-extrabold tracking-tight">{session.playerName}</span>
-          <span className="text-sm text-pencil">{difficulty.label}, Bot alle {formatBotStep(difficulty.botStepMs)}</span>
+          <span className="text-sm text-pencil">{difficulty.label}</span>
           {/* Für die Person mit der Kamera: auf einen Blick sehen, ob fotografiert werden darf */}
           <span
             className={`mt-1 w-fit rounded-full px-2.5 py-0.5 text-xs font-semibold ${
@@ -137,6 +138,8 @@ function Race({ session }: { session: SessionData }) {
           difficulty={difficulty}
           saveState={saveState}
           onAgain={playAgain}
+          // Andere Stufe: neue Session-Daten → neue Runde startet sofort (key in GamePage)
+          onDifficulty={(id: DifficultyId) => setSession({ ...session, difficulty: id })}
         />
       )}
     </div>

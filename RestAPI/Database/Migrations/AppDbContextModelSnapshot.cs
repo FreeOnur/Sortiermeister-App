@@ -42,6 +42,20 @@ namespace RestAPI.Database.Migrations
                     b.ToTable("PhotoConsents");
                 });
 
+            modelBuilder.Entity("RestAPI.Models.Setting", b =>
+                {
+                    b.Property<string>("Key")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Value")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Key");
+
+                    b.ToTable("Settings");
+                });
+
             modelBuilder.Entity("RestAPI.Models.WinnerRecord", b =>
                 {
                     b.Property<int>("ID")

@@ -41,7 +41,7 @@ export default function ConsentDialog({
           <h2 id="consent-title" className="text-3xl font-extrabold tracking-tight">
             Fotos, {name}?
           </h2>
-          <p className="text-lg leading-snug text-pencil">Dürfen wir Fotos von dir für unser Projekt verwenden?</p>
+          <p className="text-lg leading-snug text-pencil">Dürfen wir beim Spielen Fotos von dir machen und für unser Projekt verwenden?</p>
         </div>
 
         <div className="grid grid-cols-2 gap-3">
@@ -52,7 +52,7 @@ export default function ConsentDialog({
             onClick={() => onAnswer(true)}
             className="h-16 rounded-tile bg-ink text-lg font-bold text-white transition-transform active:scale-[0.97] disabled:opacity-50"
           >
-            Ja
+            Ja, passt
           </button>
           <button
             type="button"
@@ -60,7 +60,7 @@ export default function ConsentDialog({
             onClick={() => onAnswer(false)}
             className="h-16 rounded-tile bg-card text-lg font-bold ring-1 ring-graphite/20 transition-transform active:scale-[0.97] disabled:opacity-50"
           >
-            Nein
+            Nein, lieber nicht
           </button>
         </div>
 
@@ -71,6 +71,12 @@ export default function ConsentDialog({
             <li>Bei „Nein“ spielst du ganz normal.</li>
             <li>Meinung ändern geht jederzeit: einfach bei {PHOTO_CONSENT_CONTACT} melden.</li>
             <li>Unter 14 brauchen wir auch die Zustimmung deiner Eltern.</li>
+            <li>
+              Alles ganz genau:{" "}
+              <a href="/datenschutz" target="_blank" className="font-semibold text-ink underline underline-offset-2">
+                Datenschutz
+              </a>
+            </li>
           </ul>
         </details>
 

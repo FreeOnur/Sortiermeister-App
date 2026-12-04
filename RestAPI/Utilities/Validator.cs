@@ -45,5 +45,23 @@ namespace RestAPI.Utilities
                 || consent.TextVersion.Any(char.IsControl))
                 throw new ArgumentException("TextVersion is invalid.", nameof(consent.TextVersion));
         }
+
+        public const int MaxSettingValueLength = 500;
+        private static readonly System.Text.RegularExpressions.Regex SettingKey = new("^[A-Za-z0-9_-]{1,40}$");
+
+        public static void ValidateSettingKey(string key)
+        {
+            if (string.IsNullOrEmpty(key) || !SettingKey.IsMatch(key))
+                throw new ArgumentException("Key must be 1-40 letters, digits, _ or -.", nameof(key));
+        }
+
+        public static void ValidateSetting(string key, UpdateSettingDto setting)
+        {
+            ValidateSettingKey(key);
+            if (setting == null || setting.Value == null)
+                throw new ArgumentException("Value must not be null.", nameof(setting));
+            if (setting.Value.Length > MaxSettingValueLength || setting.Value.Any(char.IsControl))
+                throw new ArgumentException($"Value must have at most {MaxSettingValueLength} normal characters.", nameof(setting));
+        }
     }
 }

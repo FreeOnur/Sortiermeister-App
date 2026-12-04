@@ -7,5 +7,13 @@ namespace RestAPI.Database
     {
         public DbSet<WinnerRecord> WinnerRecords { get; set; }
         public AppDbContext(DbContextOptions<AppDbContext> options) : base(options) { }
+
+        protected override void OnModelCreating(ModelBuilder modelBuilder)
+        {
+            // Schwierigkeit als lesbaren Text speichern ("Hard" statt 2).
+            modelBuilder.Entity<WinnerRecord>()
+                .Property(r => r.Difficulty)
+                .HasConversion<string>();
+        }
     }
 }

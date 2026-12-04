@@ -1,34 +1,52 @@
+# Server-Betrieb: nur die Website ist von außen erreichbar.
+# Start:  docker compose -f docker-compose.production.yml -p sortiermeister up -d --build
+# Port ändern: SORTIERMEISTER_PORT=8090 vor den Befehl oder in eine .env-Datei schreiben.
 services:
   api:
     build:
       context: .
       dockerfile: RestAPI/Dockerfile.production
-    ports:
-      - "8080:8080"
+    # KEIN "ports:" → die API ist nur im internen Docker-Netz erreichbar, nicht von außen
+    expose:
+      - "8080"
     environment:
       - ASPNETCORE_ENVIRONMENT=Production
       - ASPNETCORE_HTTP_PORTS=8080
     volumes:
       - sortiermeister-db:/app/data
     networks:
-      - sortiermeister-network
+      - sortiermeister-internal
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
 
   web:
     build:
       context: SortiermeisterWeb/sortiermeister
       dockerfile: Dockerfile
     ports:
-      - "3000:3000"
+      - "${SORTIERMEISTER_PORT:-3000}:3000"
     environment:
       - API_URL=http://api:8080
       - NODE_ENV=production
     depends_on:
       - api
     networks:
-      - sortiermeister-network
+      - sortiermeister-internal
+    restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /tmp
+      - /app/.next/cache
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
 
 networks:
-  sortiermeister-network:
+  sortiermeister-internal:
     driver: bridge
 
 volumes:

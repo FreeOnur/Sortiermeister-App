@@ -14,9 +14,11 @@ namespace RestAPI.Controllers
             }
             return null;
         }
+        // Details nur ins Log, nie an den Aufrufer (verrät sonst Interna wie Pfade oder SQL)
         protected IActionResult HandleInternalError(Exception ex)
         {
-            return StatusCode(500, "Internal server error: " + ex.Message);
+            HttpContext?.RequestServices?.GetService<ILogger<BaseController>>()?.LogError(ex, "Unhandled error");
+            return StatusCode(500, "Internal server error");
         }
     }
 }

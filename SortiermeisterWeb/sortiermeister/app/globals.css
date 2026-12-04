@@ -1,42 +1,88 @@
 @import "tailwindcss";
 
-:root {
-  --background: #0a0a0a;
-  --foreground: #ededed;
+/*
+ * Design: Rechenheft.
+ *  - Karopapier als Hintergrund, roter Heftrand links (ab Tablet).
+ *  - Du schreibst mit blauer Tinte (ink), der Bot korrigiert mit dem Rotstift (redpen).
+ *  - Textmarker (marker) nur für das Wichtigste: Platz 1, deine Siegerzeit, Auswahl.
+ *  - Schriften: Bricolage Grotesque für alles, JetBrains Mono nur für Zahlen und Zeiten.
+ *  - Keine Großbuchstaben-Labels, keine Verläufe.
+ */
+@theme {
+  --color-sheet: #f5f7f2;
+  --color-card: #ffffff;
+  --color-grid: #d6e0ea;
+  --color-graphite: #1c2230;
+  --color-pencil: #5b6473;
+  --color-ink: #2343c4;
+  --color-redpen: #cf222b;
+  --color-marker: #ffe066;
+
+  --font-sans: "Bricolage Grotesque Variable", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono Variable", ui-monospace, monospace;
+
+  --radius-tile: 6px;
+  --shadow-sheet: 0 1px 0 var(--color-grid), 0 10px 30px -18px rgb(28 34 48 / 0.35);
 }
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+html {
+  background: var(--color-sheet);
+  color: var(--color-graphite);
+  color-scheme: light;
+}
+
+html,
+button,
+a,
+label {
+  /* kein Doppeltipp-Zoom und kein grauer Tipp-Blitz am Handy */
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: var(--font-geist-sans), system-ui, -apple-system, sans-serif;
+  font-family: var(--font-sans);
+  min-height: 100svh;
+  -webkit-font-smoothing: antialiased;
 }
 
-* {
-  box-sizing: border-box;
+::selection {
+  background: var(--color-marker);
+  color: var(--color-graphite);
 }
 
-.custom-scrollbar::-webkit-scrollbar {
-  width: 8px;
+:focus-visible {
+  outline: 3px solid var(--color-ink);
+  outline-offset: 3px;
 }
 
-.custom-scrollbar::-webkit-scrollbar-track {
-  background: rgba(39, 39, 42, 0.5);
-  border-radius: 4px;
+/* Karopapier: 24px-Kästchen wie im Mathe-Heft */
+.grid-paper {
+  background-color: var(--color-sheet);
+  background-image:
+    linear-gradient(to right, rgb(214 224 234 / 0.7) 1px, transparent 1px),
+    linear-gradient(to bottom, rgb(214 224 234 / 0.7) 1px, transparent 1px);
+  background-size: 24px 24px;
 }
 
-.custom-scrollbar::-webkit-scrollbar-thumb {
-  background: rgba(124, 58, 237, 0.5);
-  border-radius: 4px;
-  transition: background 0.2s;
+/* Roter Heftrand links */
+@media (min-width: 768px) {
+  .grid-paper::before {
+    content: "";
+    position: fixed;
+    inset: 0 auto 0 48px;
+    width: 2px;
+    background: rgb(207 34 43 / 0.35);
+    pointer-events: none;
+  }
 }
 
-.custom-scrollbar::-webkit-scrollbar-thumb:hover {
-  background: rgba(124, 58, 237, 0.7);
+/* Textmarker-Strich hinter Text */
+.marker {
+  background: linear-gradient(transparent 55%, var(--color-marker) 55%, var(--color-marker) 92%, transparent 92%);
+  padding: 0 0.15em;
+}
+
+.tabular {
+  font-variant-numeric: tabular-nums;
 }

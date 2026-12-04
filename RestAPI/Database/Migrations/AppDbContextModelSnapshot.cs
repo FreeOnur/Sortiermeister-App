@@ -26,6 +26,9 @@ namespace RestAPI.Database.Migrations
                     b.Property<DateTime>("AchievedAt")
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("Difficulty")
+                        .HasColumnType("TEXT");
+
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasColumnType("TEXT");

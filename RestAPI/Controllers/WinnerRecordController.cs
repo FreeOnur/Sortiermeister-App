@@ -70,11 +70,16 @@ namespace RestAPI.Controllers
             }
         }
 
+        /// <summary>
+        /// GET /api/WinnerRecord?limit=10&amp;difficulty=Hard
+        /// Ohne "difficulty" kommen alle Kategorien gemischt.
+        /// </summary>
         [HttpGet]
         public IActionResult GetTopRecords(
                 [FromQuery] int? limit,
                 [FromQuery] DateTime? startDate,
-                [FromQuery] DateTime? endDate
+                [FromQuery] DateTime? endDate,
+                [FromQuery] Difficulty? difficulty = null
             )
         {
             try
@@ -82,7 +87,8 @@ namespace RestAPI.Controllers
                 var records = _Service.GetTopRecords(
                     limit,
                     startDate,
-                    endDate
+                    endDate,
+                    difficulty
                 );
                 return Ok(records);
             }

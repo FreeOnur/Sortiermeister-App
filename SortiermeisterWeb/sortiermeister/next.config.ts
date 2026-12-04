@@ -1,7 +1,27 @@
-import type { NextConfig } from 'next';
+import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-    output: 'standalone'
+  // Für Docker: baut einen eigenständigen Server nach .next/standalone/server.js
+  output: "standalone",
+  // Dieser Ordner ist das Projekt. Ohne die Zeile hält Next das ganze Repo für das Projekt
+  // (wegen der package.json ganz oben) und legt server.js in einen verschachtelten Ordner.
+  outputFileTracingRoot: __dirname,
+  turbopack: { root: __dirname },
+  poweredByHeader: false,
+  // Sicherheits-Header für jede Seite
+  async headers() {
+    return [
+      {
+        source: "/:path*",
+        headers: [
+          { key: "X-Content-Type-Options", value: "nosniff" },
+          { key: "X-Frame-Options", value: "DENY" },
+          { key: "Referrer-Policy", value: "same-origin" },
+          { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" },
+        ],
+      },
+    ];
+  },
 };
 
 export default nextConfig;

@@ -125,7 +125,7 @@ namespace ControllersUnitTests
             var record1 = CreateTestRecord("A", TimeSpan.FromSeconds(100), DateTime.UtcNow.AddDays(-1));
             var record2 = CreateTestRecord("B", TimeSpan.FromSeconds(90), DateTime.UtcNow);
             var records = new List<WinnerRecord> { record1, record2 };
-            _ServiceMock.Setup(s => s.GetTopRecords(2, null, null)).Returns(records);
+            _ServiceMock.Setup(s => s.GetTopRecords(2, null, null, null)).Returns(records);
             var result = _Controller.GetTopRecords(2, null, null);
             var okResult = result as OkObjectResult;
             Assert.IsNotNull(okResult);
@@ -143,7 +143,7 @@ namespace ControllersUnitTests
             var now = DateTime.UtcNow;
             var recordInRange = CreateTestRecord("InRange", TimeSpan.FromSeconds(100), now.AddDays(-1));
             var records = new List<WinnerRecord> { recordInRange };
-            _ServiceMock.Setup(s => s.GetTopRecords(10, now.AddDays(-2), now)).Returns(records);
+            _ServiceMock.Setup(s => s.GetTopRecords(10, now.AddDays(-2), now, null)).Returns(records);
             var result = _Controller.GetTopRecords(10, now.AddDays(-2), now);
             var okResult = result as OkObjectResult;
             Assert.IsNotNull(okResult);
@@ -158,7 +158,7 @@ namespace ControllersUnitTests
         [Test]
         public void GetTopRecords_NoRecords_ReturnsOkWithEmptyList()
         {
-            _ServiceMock.Setup(s => s.GetTopRecords(2, null, null)).Returns(new List<WinnerRecord>());
+            _ServiceMock.Setup(s => s.GetTopRecords(2, null, null, null)).Returns(new List<WinnerRecord>());
             var result = _Controller.GetTopRecords(2, null, null);
             var okResult = result as OkObjectResult;
             Assert.IsNotNull(okResult);
@@ -174,7 +174,7 @@ namespace ControllersUnitTests
         [Test]
         public void GetTopRecords_LimitZero_ReturnsEmptyList()
         {
-            _ServiceMock.Setup(s => s.GetTopRecords(0, null, null)).Returns(new List<WinnerRecord>());
+            _ServiceMock.Setup(s => s.GetTopRecords(0, null, null, null)).Returns(new List<WinnerRecord>());
             var result = _Controller.GetTopRecords(0, null, null);
             var okResult = result as OkObjectResult;
             Assert.IsNotNull(okResult);
@@ -190,7 +190,7 @@ namespace ControllersUnitTests
             var record1 = CreateTestRecord("A");
             var record2 = CreateTestRecord("B");
             var records = new List<WinnerRecord> { record1, record2 };
-            _ServiceMock.Setup(s => s.GetTopRecords(10, null, null)).Returns(records);
+            _ServiceMock.Setup(s => s.GetTopRecords(10, null, null, null)).Returns(records);
             var result = _Controller.GetTopRecords(10, null, null);
             var okResult = result as OkObjectResult;
             Assert.IsNotNull(okResult);
@@ -205,7 +205,7 @@ namespace ControllersUnitTests
         {
             var record1 = CreateTestRecord("A", TimeSpan.FromSeconds(100));
             var records = new List<WinnerRecord> { record1 };
-            _ServiceMock.Setup(s => s.GetTopRecords(1, null, null)).Returns(records);
+            _ServiceMock.Setup(s => s.GetTopRecords(1, null, null, null)).Returns(records);
             var result = _Controller.GetTopRecords(1, null, null);
             var okResult = result as OkObjectResult;
             Assert.IsNotNull(okResult);
@@ -222,7 +222,7 @@ namespace ControllersUnitTests
             var recordOnStart = CreateTestRecord("Start", TimeSpan.FromSeconds(100), boundaryDate);
             var recordOnEnd = CreateTestRecord("End", TimeSpan.FromSeconds(90), boundaryDate.AddDays(1));
             var records = new List<WinnerRecord> { recordOnStart, recordOnEnd };
-            _ServiceMock.Setup(s => s.GetTopRecords(10, boundaryDate, boundaryDate.AddDays(1))).Returns(records);
+            _ServiceMock.Setup(s => s.GetTopRecords(10, boundaryDate, boundaryDate.AddDays(1), null)).Returns(records);
             var result = _Controller.GetTopRecords(10, boundaryDate, boundaryDate.AddDays(1));
             var okResult = result as OkObjectResult;
             Assert.IsNotNull(okResult);
@@ -233,6 +233,14 @@ namespace ControllersUnitTests
                 Assert.That(returnedRecords.Any(r => r.Name == "Start"));
                 Assert.That(returnedRecords.Any(r => r.Name == "End"));
             });
+        }
+        [Test]
+        public void GetTopRecords_WithDifficulty_PassesFilterToService()
+        {
+            var records = new List<WinnerRecord> { new WinnerRecord("A", 1000L, DateTime.UtcNow, Difficulty.Medium) };
+            _ServiceMock.Setup(s => s.GetTopRecords(10, null, null, Difficulty.Medium)).Returns(records);
+            var result = _Controller.GetTopRecords(10, null, null, Difficulty.Medium) as OkObjectResult;
+            Assert.That(result?.Value, Is.EqualTo(records));
         }
     }
 }

@@ -1,34 +1,31 @@
-import type { Metadata } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
+import type { Metadata, Viewport } from "next";
+// Schriften liegen lokal im Projekt (npm-Paket), kein Google-Server nötig.
+import "@fontsource-variable/bricolage-grotesque";
+import "@fontsource-variable/jetbrains-mono";
 import "./globals.css";
 import { SessionProvider } from "./contexts/SessionContext";
-
-const geistSans = Geist({
-  variable: "--font-geist-sans",
-  subsets: ["latin"],
-});
-
-const geistMono = Geist_Mono({
-  variable: "--font-geist-mono",
-  subsets: ["latin"],
-});
+import { MotionProvider } from "./components/MotionProvider";
+import SiteHeader from "./components/SiteHeader";
 
 export const metadata: Metadata = {
-  title: "Sortiermeister",
-  description: "Sortier-Wettbewerb gegen den Bot",
+  title: { default: "Sortiermeister", template: "%s · Sortiermeister" },
+  description: "Sortier acht Zahlen schneller als der Bot. Vier Schwierigkeiten, eine Bestenliste pro Stufe.",
 };
 
-export default function RootLayout({
-  children,
-}: Readonly<{
-  children: React.ReactNode;
-}>) {
+export const viewport: Viewport = {
+  themeColor: "#f5f7f2",
+};
+
+export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
     <html lang="de">
-      <body
-        className={`${geistSans.variable} ${geistMono.variable} antialiased`}
-      >
-        <SessionProvider>{children}</SessionProvider>
+      <body className="grid-paper flex min-h-svh flex-col">
+        <MotionProvider>
+          <SessionProvider>
+            <SiteHeader />
+            <main className="flex flex-1 flex-col">{children}</main>
+          </SessionProvider>
+        </MotionProvider>
       </body>
     </html>
   );

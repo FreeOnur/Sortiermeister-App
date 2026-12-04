@@ -1,0 +1,126 @@
+# Sortiermeister
+
+Sortier acht Zahlen schneller als der Bot. Du tauschst Balken per Antippen oder Ziehen (Maus oder Finger), der Bot sortiert gleichzeitig mit Bubble Sort oder Insertion Sort. Wer gewinnt, landet in der Bestenliste, getrennt nach Schwierigkeit.
+
+| Stufe | Bot macht einen Vergleich alle |
+| --- | --- |
+| Easy | 1,1 s |
+| Medium | 0,7 s |
+| Hard | 0,3 s |
+| Super Hard | 0,15 s |
+
+## So hängt alles zusammen
+
+```
+Browser ──► Website (Next.js, Port 3000) ──► RestAPI (.NET 8, nur intern) ──► SQLite-Datei
+            /api/records prüft alles         speichert die Siege              Rekorde
+```
+
+- **Website**: Startseite (Name, Stufe, Algorithmus), Spiel, Bestenliste. Das Spiel läuft komplett im Browser.
+- **RestAPI**: speichert nur die Siege (die Bestenliste). Ohne sie läuft das Spiel trotzdem, nur ohne Bestenliste.
+- Der Browser spricht **nie direkt** mit der RestAPI, sondern mit `/api/records` auf der Website (`app/api/records/route.ts`). Erst die Website redet im Docker-Netz mit der RestAPI.
+
+## Sicherheit
+
+- Von außen ist nur die Website erreichbar. Die RestAPI hat im Docker keinen offenen Port, ihr `DELETE` und alles andere ist von außen nicht aufrufbar.
+- `/api/records` lässt nur `GET` (Liste) und `POST` (neuer Rekord) durch und prüft jede Eingabe: Name 1 bis 24 Zeichen ohne Steuerzeichen, Zeit 0,3 s bis 1 h, Stufe aus der festen Liste. Max. 10 Einträge pro Minute und IP.
+- Die RestAPI prüft nochmal (Validator) und gibt bei Fehlern keine Interna heraus.
+- **SQL-Injection**: nicht möglich, Entity Framework übergibt alle Werte als Parameter. Getestet mit `x'); DROP TABLE W;--` als Name: wird als normaler Text gespeichert.
+- **XSS**: React gibt Namen immer als Text aus, `<img onerror=...>` erscheint nur als Text.
+- Container laufen ohne Root, ohne Zusatzrechte (`cap_drop: ALL`, `no-new-privileges`), die Website mit schreibgeschütztem Dateisystem.
+- Ehrlich: Die Zeit misst der Browser. Wer sich auskennt, kann eine erfundene Zeit schicken. Für eine Klassen-Bestenliste ist das okay.
+
+## Auf einem Server laufen lassen
+
+```bash
+docker compose -f docker-compose.production.yml -p sortiermeister up -d --build
+```
+
+Dann ist das Spiel unter `http://<server-ip>:3000` erreichbar. Anderer Port: `SORTIERMEISTER_PORT=8090` davor schreiben. Die Datenbank liegt im Docker-Volume `sortiermeister_sortiermeister-db` und überlebt Neustarts und Updates.
+
+Update: `git pull`, dann denselben Befehl nochmal.
+
+## Starten
+
+**Alles mit Docker** (lokal):
+
+```bash
+docker compose up --build
+```
+
+Dann http://localhost:3000 öffnen.
+
+**Windows, ohne Docker**: Doppelklick auf `start-sortiermeister.bat`. Öffnet API und Website in zwei Fenstern und dann den Browser. Braucht das .NET 8 SDK und Node.js.
+
+**Zum Entwickeln** (zwei Terminals):
+
+```bash
+# 1. API
+cd RestAPI
+dotnet run --urls http://localhost:8080
+
+# 2. Website
+cd SortiermeisterWeb/sortiermeister
+npm install
+npm run dev          # http://localhost:3000
+```
+
+Die Datenbank wird beim Start der API automatisch angelegt bzw. auf den neuesten Stand gebracht (Migrations).
+
+## Tests
+
+```bash
+dotnet test                                   # alle C#-Tests (Models, Services, Controller)
+cd SortiermeisterWeb/sortiermeister
+npm test                                      # Spiellogik (Algorithmen, Zeit, Stufen)
+npm run typecheck && npm run lint && npm run build
+```
+
+## Wo steht was? (Website)
+
+```
+app/
+├── page.tsx                     Startseite
+├── components/
+│   ├── Bars.tsx                 Zahlen als Balken zeichnen (Spieler, Bot, Demo)
+│   ├── SortingDemo.tsx          sich selbst sortierende Balken auf der Startseite
+│   ├── SiteHeader.tsx           Kopfzeile mit Navigation
+│   └── setup/SetupForm.tsx      Name, Stufe, Algorithmus wählen
+├── game/
+│   ├── page.tsx                 Spielseite (nur Darstellung)
+│   ├── useSortRace.ts           die komplette Spiellogik (Countdown, Bot, Sieg/Niederlage)
+│   ├── algorithms/              Bubble Sort, Insertion Sort (liefern Schritt für Schritt)
+│   └── components/              Bahn, Stoppuhr, Ergebnis-Fenster
+├── leaderboard/                 Bestenliste mit Tab pro Stufe
+├── contexts/SessionContext.tsx  wer spielt, mit welchen Einstellungen
+└── lib/
+    ├── difficulty.ts            DIE Liste der Stufen (Name + Bot-Tempo)
+    ├── numbers.ts               Zahlen erzeugen, prüfen, tauschen
+    ├── time.ts                  Zeiten formatieren und lesen
+    └── api/                     Aufrufe an die RestAPI
+```
+
+## Häufige Änderungen
+
+**Bot-Tempo einer Stufe ändern**: nur `app/lib/difficulty.ts`, Wert `botStepMs`.
+
+**Neue Stufe hinzufügen**:
+1. Eintrag in `app/lib/difficulty.ts` (Website).
+2. Wert im Enum `RestAPI/Models/Difficulty.cs` (gleicher Name wie `api` im Eintrag).
+Keine Migration nötig, die Stufe wird als Text gespeichert.
+
+**Neuer Algorithmus für den Bot**: Datei in `app/game/algorithms/` (Vorlage: `bubbleSort.ts`) und Eintrag in `app/game/algorithms/index.ts`.
+
+**Datenbank-Spalte ändern**: Model anpassen, dann im Ordner `RestAPI`:
+`dotnet ef migrations add <Name> -o Database/Migrations`
+
+## Gelöste Probleme aus 2025
+
+- `npm ci` brach ab (Paket `framer` passte nicht zu `framer-motion`, und es wurde gar nicht benutzt). Entfernt, Docker braucht kein `--legacy-peer-deps` mehr.
+- Next.js 16.0.4 / React 19.2.0 hatten eine kritische Sicherheitslücke. Auf Next 16.5 / React 19.3 aktualisiert, `npm audit` ist sauber.
+- Nach „Nochmal spielen“ konnten zwei Bots gleichzeitig laufen. Jede Runde hat jetzt eine eigene Nummer, alte Bot-Schritte hören auf.
+- Man konnte während des Countdowns schon tauschen und nach dem Ende weiterklicken.
+- Der Bot zeigte seinen letzten (sortierten) Zustand nie an.
+- Die Bestenliste zeigte bei Zeiten über einer Minute nur die Sekunden.
+- Easy- und Super-Hard-Zeiten standen in derselben Liste. Jetzt hat jede Stufe ihre eigene Kategorie.
+- Beim Neuladen der Spielseite war die Session weg.

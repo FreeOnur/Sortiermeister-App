@@ -168,5 +168,27 @@ namespace ServicesUnitTests
                 Assert.That(records.Any(r => r.Name == "End"));
             });
         }
+        [Test]
+        public void CreateRecord_WithDifficulty_StoresDifficulty()
+        {
+            var dto = new CreateWinnerRecordDto("Hardcore", 5000, DateTime.UtcNow, Difficulty.SuperHard);
+            var created = _Service.CreateRecord(dto);
+            Assert.That(_Service.GetRecordByID(created.ID).Difficulty, Is.EqualTo(Difficulty.SuperHard));
+        }
+        [Test]
+        public void GetTopRecords_FilterByDifficulty_ReturnsOnlyThatCategory()
+        {
+            _Service.CreateRecord(new CreateWinnerRecordDto("EasyFast", 500, DateTime.UtcNow, Difficulty.Easy));
+            _Service.CreateRecord(new CreateWinnerRecordDto("HardSlow", 9000, DateTime.UtcNow, Difficulty.Hard));
+            _Service.CreateRecord(new CreateWinnerRecordDto("HardFast", 4000, DateTime.UtcNow, Difficulty.Hard));
+            _Service.CreateRecord(CreateTestDto("OldRecordWithoutCategory", 100));
+
+            var records = _Service.GetTopRecords(10, difficulty: Difficulty.Hard);
+            Assert.Multiple(() =>
+            {
+                Assert.That(records.Select(r => r.Name), Is.EqualTo(new[] { "HardFast", "HardSlow" }));
+                Assert.That(_Service.GetTopRecords(10).Count, Is.EqualTo(4));
+            });
+        }
     }
 }

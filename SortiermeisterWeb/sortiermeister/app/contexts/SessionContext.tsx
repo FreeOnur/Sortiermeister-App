@@ -1,36 +1,71 @@
 "use client";
-import { createContext, useContext, useState, ReactNode } from "react";
+/**
+ * Speichert, wer spielt und mit welchen Einstellungen (Name, Algorithmus, Stufe).
+ * Liegt zusätzlich im sessionStorage, damit ein Neuladen der Spielseite
+ * den Spieler nicht zurück auf die Startseite wirft.
+ */
+import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
+import { parseAlgorithmId, type AlgorithmId } from "../game/algorithms";
+import { parseDifficultyId, type DifficultyId } from "../lib/difficulty";
 
 export type SessionData = {
   playerName: string;
-  algorithm: "bubble" | "insertion";
-  difficulty: number;
+  algorithm: AlgorithmId;
+  difficulty: DifficultyId;
 };
 
 type SessionContextType = {
   session: SessionData | null;
+  /** false, solange der gespeicherte Stand noch nicht gelesen wurde */
+  ready: boolean;
   setSession: (data: SessionData) => void;
   clearSession: () => void;
-  isLoggedIn: boolean;
 };
 
+const STORAGE_KEY = "sortiermeister:session:v2";
 const SessionContext = createContext<SessionContextType | undefined>(undefined);
+
+function readStored(): SessionData | null {
+  try {
+    const raw = JSON.parse(sessionStorage.getItem(STORAGE_KEY) ?? "null");
+    const algorithm = parseAlgorithmId(raw?.algorithm);
+    const difficulty = parseDifficultyId(raw?.difficulty);
+    if (typeof raw?.playerName !== "string" || !algorithm || !difficulty) return null;
+    return { playerName: raw.playerName, algorithm, difficulty };
+  } catch {
+    return null;
+  }
+}
 
 export function SessionProvider({ children }: { children: ReactNode }) {
   const [session, setSessionState] = useState<SessionData | null>(null);
+  const [ready, setReady] = useState(false);
 
-  const setSession = (data: SessionData) => {
+  useEffect(() => {
+    // Erst im Browser lesen (sessionStorage gibt es auf dem Server nicht).
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setSessionState(readStored());
+    setReady(true);
+  }, []);
+
+  const setSession = useCallback((data: SessionData) => {
     setSessionState(data);
-  };
+    try {
+      sessionStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+    } catch {
+      /* privater Modus: dann eben nur im Speicher */
+    }
+  }, []);
 
-  const clearSession = () => {
+  const clearSession = useCallback(() => {
     setSessionState(null);
-  };
-
-  const isLoggedIn = session !== null;
+    try {
+      sessionStorage.removeItem(STORAGE_KEY);
+    } catch {}
+  }, []);
 
   return (
-    <SessionContext.Provider value={{ session, setSession, clearSession, isLoggedIn }}>
+    <SessionContext.Provider value={{ session, ready, setSession, clearSession }}>
       {children}
     </SessionContext.Provider>
   );
@@ -38,8 +73,6 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 
 export function useSession() {
   const context = useContext(SessionContext);
-  if (context === undefined) {
-    throw new Error("useSession must be used within a SessionProvider");
-  }
+  if (!context) throw new Error("useSession muss innerhalb von <SessionProvider> verwendet werden");
   return context;
 }

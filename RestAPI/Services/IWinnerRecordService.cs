@@ -8,6 +8,7 @@ namespace RestAPI.Services
         WinnerRecord CreateRecord(CreateWinnerRecordDto request);
         WinnerRecord DeleteRecordByID(int id);
         WinnerRecord GetRecordByID(int id);
-        List<WinnerRecord> GetTopRecords(int? limit, DateTime? startDate = null, DateTime? endDate = null);
+        /// <summary>Schnellste Rekorde zuerst. Mit <paramref name="difficulty"/> nur eine Kategorie.</summary>
+        List<WinnerRecord> GetTopRecords(int? limit, DateTime? startDate = null, DateTime? endDate = null, Difficulty? difficulty = null);
     }
 }

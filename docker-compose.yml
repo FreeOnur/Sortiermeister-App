@@ -3,8 +3,9 @@ services:
     build:
       context: .
       dockerfile: RestAPI/Dockerfile
-    ports:
-      - "8080:8080"
+    # API nur intern; die Website leitet /api/records weiter
+    expose:
+      - "8080"
     environment:
       - ASPNETCORE_ENVIRONMENT=Production
       - ASPNETCORE_HTTP_PORTS=8080

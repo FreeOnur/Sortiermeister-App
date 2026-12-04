@@ -1,40 +1,136 @@
 "use client";
-import { useState } from "react";
-import NumberRow from "./components/NumberRow";
+/**
+ * Spielseite. Holt die Einstellungen aus der Session (ohne Session → zurück zur Startseite),
+ * startet eine Runde und zeigt deine Bahn und die des Bots übereinander.
+ * Die eigentliche Logik steckt in useSortRace.ts.
+ */
+import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
+import { AnimatePresence, motion } from "framer-motion";
+import { useSession, type SessionData } from "../contexts/SessionContext";
+import { useSortRace } from "./useSortRace";
+import { ALGORITHMS } from "./algorithms";
+import Bars from "../components/Bars";
+import Lane from "./components/Lane";
+import Stopwatch from "./components/Stopwatch";
+import ResultDialog, { type SaveState } from "./components/ResultDialog";
+import { formatBotStep, getDifficulty } from "../lib/difficulty";
+import { countInPlace, TILE_COUNT } from "../lib/numbers";
+import { sendWinnerRecord } from "../lib/api/winnerRecords";
 
-export default function Page() {
-  function generateUniqueNumbers(): number[] {
-    const nums = new Set<number>();
-    while (nums.size < 8) {
-      nums.add(Math.floor(Math.random() * 50) + 1);
-    }
-    return [...nums];
+export default function GamePage() {
+  const router = useRouter();
+  const { session, ready } = useSession();
+
+  useEffect(() => {
+    if (ready && !session) router.replace("/");
+  }, [ready, session, router]);
+
+  if (!session) return null;
+  // key: neue Einstellungen = komplett neues Spiel
+  return <Race key={`${session.playerName}-${session.algorithm}-${session.difficulty}`} session={session} />;
+}
+
+function Race({ session }: { session: SessionData }) {
+  const difficulty = getDifficulty(session.difficulty);
+  const race = useSortRace({ algorithm: session.algorithm, botStepMs: difficulty.botStepMs });
+  const [saveState, setSaveState] = useState<SaveState>("idle");
+  const { start, phase, timeMs } = race;
+
+  // Erste Runde direkt beim Öffnen starten
+  useEffect(() => {
+    start();
+  }, [start]);
+
+  // Sieg → Zeit an die API schicken
+  useEffect(() => {
+    if (phase !== "won" || timeMs === null) return;
+    let cancelled = false;
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setSaveState("saving");
+    sendWinnerRecord({ name: session.playerName, timeMs, difficulty: difficulty.api })
+      .then(() => !cancelled && setSaveState("saved"))
+      .catch(() => !cancelled && setSaveState("error"));
+    return () => {
+      cancelled = true;
+    };
+  }, [phase, timeMs, session.playerName, difficulty.api]);
+
+  function playAgain() {
+    setSaveState("idle");
+    start();
   }
 
-  const [numbers, setNumbers] = useState<number[]>(() => generateUniqueNumbers());
-  const [showSettings, setShowSettings] = useState(false);
-
-  function handleRestart() {
-    setNumbers(generateUniqueNumbers());
-  }
-
-  function handleChangeDifficulty() {
-    setShowSettings(true);
-    setNumbers(generateUniqueNumbers());
-    setTimeout(() => setShowSettings(false), 0);
-  }
+  const playing = phase === "playing";
 
   return (
-    <div className="w-full min-h-screen flex flex-col items-center justify-center gap-10 
-                    bg-gradient-to-br from-zinc-900 via-black to-zinc-900 py-8">
-      <h1 className="text-5xl font-bold text-white tracking-tight">
-        Sortiermeister
-      </h1>
-      <NumberRow 
-        numbers={numbers} 
-        onRestart={handleRestart}
-        onChangeDifficulty={handleChangeDifficulty}
-      />
+    <div className="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-6 px-3 py-5 sm:px-5 sm:py-6 md:pl-16">
+      <div className="flex flex-wrap items-end justify-between gap-4 rounded-tile bg-card px-4 py-3 shadow-sheet ring-1 ring-graphite/10 sm:px-6">
+        <div className="flex flex-col">
+          <span className="text-xl font-extrabold tracking-tight">{session.playerName}</span>
+          <span className="text-sm text-pencil">{difficulty.label}, Bot alle {formatBotStep(difficulty.botStepMs)}</span>
+        </div>
+        <span
+          className={`text-4xl font-bold transition-colors sm:text-5xl ${playing ? "text-ink" : "text-graphite"}`}
+          aria-label="Zeit"
+        >
+          <Stopwatch startedAt={race.startedAt} finishedAt={race.finishedAt} />
+        </span>
+      </div>
+
+      <div className="relative flex flex-1 flex-col gap-8">
+        <Lane title="Du" inPlace={countInPlace(race.playerTiles)} total={TILE_COUNT} tone="player">
+          <Bars
+            tiles={race.playerTiles}
+            variant="player"
+            selected={race.selected}
+            onPick={race.pick}
+            onSwap={race.swapTiles}
+            disabled={!playing}
+            className="h-[clamp(180px,32svh,320px)]"
+          />
+          <p className="min-h-5 text-sm text-pencil" aria-live="polite">
+            {playing && (race.selected === null ? "Antippen oder auf einen anderen Balken ziehen" : "Jetzt den Balken zum Tauschen antippen")}
+          </p>
+        </Lane>
+
+        <Lane title="Bot" detail={ALGORITHMS[session.algorithm].label} inPlace={countInPlace(race.botTiles)} total={TILE_COUNT} tone="bot">
+          <Bars tiles={race.botTiles} variant="bot" comparing={race.botComparing} className="h-[clamp(90px,14svh,170px)]" />
+        </Lane>
+
+        <AnimatePresence>
+          {phase === "countdown" && (
+            <motion.div
+              key="countdown"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              className="absolute inset-0 z-10 flex items-center justify-center bg-sheet/75 backdrop-blur-[2px]"
+              aria-live="assertive"
+            >
+              <motion.span
+                key={race.countdown}
+                initial={{ scale: 1.4, opacity: 0 }}
+                animate={{ scale: 1, opacity: 1 }}
+                className="font-mono text-[9rem] font-bold leading-none text-ink tabular"
+              >
+                {race.countdown}
+              </motion.span>
+            </motion.div>
+          )}
+        </AnimatePresence>
+      </div>
+
+      {(phase === "won" || phase === "lost") && (
+        <ResultDialog
+          won={phase === "won"}
+          timeMs={race.timeMs}
+          moves={race.moves}
+          difficulty={difficulty}
+          saveState={saveState}
+          onAgain={playAgain}
+        />
+      )}
     </div>
   );
 }

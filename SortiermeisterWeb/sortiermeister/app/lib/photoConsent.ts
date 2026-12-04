@@ -14,7 +14,3 @@ export const PHOTO_CONSENT_PURPOSES = [
   "auf Plakaten und Aushängen in der Schule",
   "auf der Website und den Social-Media-Kanälen des Projekts",
 ];
-
-/** Kurzfassung direkt neben der Auswahl auf der Startseite. */
-export const PHOTO_CONSENT_SHORT =
-  "Beim Spielen machen wir manchmal Fotos. Dürfen wir Fotos, auf denen du zu sehen bist, für das Projekt verwenden?";

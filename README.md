@@ -42,13 +42,15 @@ Update: `git pull`, dann denselben Befehl nochmal.
 
 ## Fotos: Wer hat zugestimmt?
 
-Vor jedem Spiel muss man bei „Fotos“ **Ja** oder **Nein** wählen, vorher startet das Spiel nicht. Die Entscheidung wird mit Name, Uhrzeit und Textfassung gespeichert. Im Spiel steht oben „Fotos erlaubt“ oder „Keine Fotos“, damit man es beim Fotografieren sofort sieht. Den vollen Text gibt es unter `/fotos`. Text und Zwecke ändert man in `app/lib/photoConsent.ts` (dabei `PHOTO_CONSENT_VERSION` aufs neue Datum setzen).
+Beim Klick auf „Spiel starten“ fragt ein Popup: **Fotos ja oder nein?** Ohne Antwort startet das Spiel nicht. Die Entscheidung wird mit Name, Uhrzeit und Textfassung gespeichert. Im Spiel steht oben „Fotos erlaubt“ oder „Keine Fotos“. Zwecke und Kontakt ändert man in `app/lib/photoConsent.ts` (dabei `PHOTO_CONSENT_VERSION` aufs neue Datum setzen). Kurztext für alle: `/fotos`.
 
-Die Liste ist absichtlich **nicht** über die Website abrufbar. Auf dem Server, neueste zuerst (pro Name zählt die neueste Entscheidung):
+**Liste ansehen:** `http://<server-ip>:3000/zustimmungen` (steht nicht im Menü). Nur lesen, mit Passwort, pro Name die neueste Entscheidung, Download als CSV für Excel. Das Passwort steht nur auf dem Server in `.env`:
 
-```bash
-docker compose -p sortiermeister exec -T web wget -qO- http://api:8080/api/PhotoConsent
 ```
+SORTIERMEISTER_ADMIN_PASSWORD=<mind. 8 Zeichen>
+```
+
+Ohne diese Zeile ist die Seite aus. Passwort ändern: Zeile anpassen, dann `docker compose -f docker-compose.production.yml -p sortiermeister up -d web`. Danach sind alle alten Anmeldungen ungültig.
 
 ## Starten
 
@@ -102,8 +104,9 @@ app/
 │   ├── algorithms/              Bubble Sort, Insertion Sort (liefern Schritt für Schritt)
 │   └── components/              Bahn, Stoppuhr, Ergebnis-Fenster
 ├── leaderboard/                 Bestenliste mit Tab pro Stufe
-├── algorithmen/                 Sortierverfahren ansehen und üben (learnSteps.ts = Schritte + Erklärungen)
-├── fotos/                       voller Text zur Foto-Zustimmung
+├── algorithmen/                 6 Sortierverfahren ansehen und üben, mit O-Notation (learnSteps.ts)
+├── fotos/                       Kurztext zur Foto-Zustimmung (Popup: components/setup/ConsentDialog.tsx)
+├── zustimmungen/                Liste wer zugestimmt hat (Passwort: lib/adminAuth.ts)
 ├── contexts/SessionContext.tsx  wer spielt, mit welchen Einstellungen
 └── lib/
     ├── difficulty.ts            DIE Liste der Stufen (Name + Bot-Tempo)

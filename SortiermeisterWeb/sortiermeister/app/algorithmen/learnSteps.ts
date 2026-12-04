@@ -1,9 +1,9 @@
 /**
  * Schritte für den Bereich "Algorithmen" (ansehen und üben).
  *
- * Anders als die Bot-Algorithmen (game/algorithms) liefert jeder Schritt hier auch
- * eine Erklärung und, wenn man selbst entscheiden kann, eine Ja/Nein-Frage zum Üben.
- * Ein Schritt zeigt die Reihe VOR der Aktion; der nächste Schritt zeigt das Ergebnis.
+ * Jeder Schritt zeigt die Reihe VOR der Aktion, der nächste Schritt das Ergebnis.
+ * Wo man selbst entscheiden kann, gibt es eine Frage mit zwei Antworten zum Üben.
+ * Neuer Algorithmus: Funktion schreiben, die LearnStep[] liefert, und in LEARN_ALGORITHMS eintragen.
  */
 import type { Tile } from "../lib/numbers";
 
@@ -11,176 +11,277 @@ export type LearnStep = {
   tiles: Tile[];
   /** Die zwei Felder, um die es gerade geht (rot markiert) */
   comparing: [number, number] | null;
-  /** Felder, die schon fertig sind bzw. zum sortierten Bereich gehören (blau) */
+  /** Felder, die schon an ihrem endgültigen Platz stehen bzw. sortiert sind (blau) */
   settled: number[];
-  /** Was hier passiert, in einem Satz */
+  /** Was hier passiert, kurz */
   text: string;
-  /** Frage zum Üben. null = hier gibt es nichts zu entscheiden (z. B. Endstand). */
+  /** Frage zum Üben. null = nichts zu entscheiden, nur "Weiter". */
   question: { prompt: string; yes: string; no: string; answer: boolean } | null;
 };
+
+/** Laufzeit in O-Notation (n = Anzahl der Zahlen) */
+export type Complexity = { best: string; average: string; worst: string; memory: string };
 
 export type LearnAlgorithm = {
   label: string;
   /** Die Idee in einem Satz */
   idea: string;
-  /** Vergleich aus dem Alltag */
-  everyday: string;
-  /** So geht's, Schritt für Schritt */
+  /** So geht's, höchstens drei kurze Schritte */
   howTo: string[];
-  /** Stärken und Schwächen, kurz */
-  goodToKnow: string;
+  complexity: Complexity;
   steps: (tiles: readonly Tile[]) => LearnStep[];
 };
 
 const range = (from: number, to: number) => Array.from({ length: Math.max(0, to - from) }, (_, i) => from + i);
 
-function finish(a: Tile[], compares: number, swaps: number): LearnStep {
+/** Sammelt Schritte und zählt mit, damit am Ende "x Vergleiche" dasteht. */
+function recorder(input: readonly Tile[]) {
+  const a = [...input];
+  const out: LearnStep[] = [];
+  const settled = new Set<number>();
+  let compares = 0;
   return {
-    tiles: [...a],
-    comparing: null,
-    settled: range(0, a.length),
-    text: `Fertig sortiert: ${compares} Vergleiche, ${swaps} Mal getauscht.`,
-    question: null,
+    a,
+    settled,
+    ask(comparing: [number, number], text: string, question: LearnStep["question"]) {
+      compares++;
+      out.push({ tiles: [...a], comparing, settled: [...settled], text, question });
+    },
+    show(comparing: [number, number] | null, text: string) {
+      out.push({ tiles: [...a], comparing, settled: [...settled], text, question: null });
+    },
+    swap(i: number, j: number) {
+      [a[i], a[j]] = [a[j], a[i]];
+    },
+    done(): LearnStep[] {
+      out.push({
+        tiles: [...a],
+        comparing: null,
+        settled: range(0, a.length),
+        text: `Fertig! ${compares} Vergleiche.`,
+        question: null,
+      });
+      return out;
+    },
   };
 }
 
+const swapQuestion = (x: number, y: number, answer: boolean) => ({
+  prompt: `${x} und ${y}: tauschen?`,
+  yes: "Tauschen",
+  no: "Nicht tauschen",
+  answer,
+});
+
 function bubbleSteps(input: readonly Tile[]): LearnStep[] {
-  const a = [...input];
-  const out: LearnStep[] = [];
-  let compares = 0;
-  let swaps = 0;
+  const r = recorder(input);
+  const { a } = r;
   for (let i = 0; i < a.length; i++) {
     let swapped = false;
     for (let j = 0; j < a.length - i - 1; j++) {
       const [x, y] = [a[j].value, a[j + 1].value];
-      const swap = x > y;
-      compares++;
-      out.push({
-        tiles: [...a],
-        comparing: [j, j + 1],
-        settled: range(a.length - i, a.length),
-        text: swap ? `${x} ist größer als ${y}, also tauschen.` : `${x} ist kleiner als ${y}, also stehen lassen.`,
-        question: { prompt: `${x} und ${y}: tauschen?`, yes: "Tauschen", no: "Nicht tauschen", answer: swap },
-      });
-      if (swap) {
-        [a[j], a[j + 1]] = [a[j + 1], a[j]];
+      r.ask([j, j + 1], x > y ? `${x} > ${y}: tauschen.` : `${x} < ${y}: bleibt.`, swapQuestion(x, y, x > y));
+      if (x > y) {
+        r.swap(j, j + 1);
         swapped = true;
-        swaps++;
       }
     }
-    if (!swapped) break; // eine Runde ohne Tausch: alles sortiert
+    r.settled.add(a.length - i - 1);
+    if (!swapped) break;
   }
-  out.push(finish(a, compares, swaps));
-  return out;
+  return r.done();
 }
 
 function insertionSteps(input: readonly Tile[]): LearnStep[] {
-  const a = [...input];
-  const out: LearnStep[] = [];
-  let compares = 0;
-  let swaps = 0;
+  const r = recorder(input);
+  const { a } = r;
   for (let i = 1; i < a.length; i++) {
     for (let j = i; j > 0; j--) {
       const [x, y] = [a[j - 1].value, a[j].value];
-      const swap = x > y;
-      compares++;
-      out.push({
-        tiles: [...a],
-        comparing: [j - 1, j],
-        settled: range(0, i + 1).filter((k) => k !== j && k !== j - 1),
-        text: swap
-          ? `${y} ist kleiner als ${x}, also rutscht ${y} eins nach links.`
-          : `${y} ist nicht kleiner als ${x}, also bleibt ${y} hier stehen.`,
-        question: { prompt: `Rutscht ${y} vor die ${x}?`, yes: "Ja, tauschen", no: "Nein, bleibt", answer: swap },
-      });
-      if (!swap) break;
-      [a[j - 1], a[j]] = [a[j], a[j - 1]];
-      swaps++;
+      r.ask([j - 1, j], x > y ? `${y} < ${x}: ${y} rutscht nach links.` : `${y} > ${x}: ${y} bleibt.`, swapQuestion(x, y, x > y));
+      if (x <= y) break;
+      r.swap(j - 1, j);
     }
   }
-  out.push(finish(a, compares, swaps));
-  return out;
+  return r.done();
 }
 
 function selectionSteps(input: readonly Tile[]): LearnStep[] {
-  const a = [...input];
-  const out: LearnStep[] = [];
-  let compares = 0;
-  let swaps = 0;
+  const r = recorder(input);
+  const { a } = r;
   for (let i = 0; i < a.length - 1; i++) {
     let min = i;
     for (let j = i + 1; j < a.length; j++) {
       const [m, y] = [a[min].value, a[j].value];
-      const smaller = y < m;
-      compares++;
-      out.push({
-        tiles: [...a],
-        comparing: [min, j],
-        settled: range(0, i),
-        text: smaller
-          ? `${y} ist kleiner als ${m}. Neue kleinste Zahl: ${y}.`
-          : `${y} ist nicht kleiner als ${m}. Die kleinste Zahl bleibt ${m}.`,
-        question: { prompt: `Ist ${y} kleiner als die bisher kleinste Zahl ${m}?`, yes: "Ja, kleiner", no: "Nein", answer: smaller },
+      r.ask([min, j], y < m ? `${y} ist die neue Kleinste.` : `${m} bleibt die Kleinste.`, {
+        prompt: `Ist ${y} kleiner als ${m}?`,
+        yes: "Ja",
+        no: "Nein",
+        answer: y < m,
       });
-      if (smaller) min = j;
+      if (y < m) min = j;
     }
     if (min !== i) {
-      out.push({
-        tiles: [...a],
-        comparing: [i, min],
-        settled: range(0, i),
-        text: `Die kleinste Zahl ${a[min].value} kommt nach vorne an Platz ${i + 1}.`,
-        question: null,
+      r.show([i, min], `${a[min].value} kommt nach vorne.`);
+      r.swap(i, min);
+    }
+    r.settled.add(i);
+  }
+  return r.done();
+}
+
+/** Quick Sort (Lomuto): letzte Zahl ist das Pivot, Kleinere nach links, Pivot in die Mitte. */
+function quickSteps(input: readonly Tile[]): LearnStep[] {
+  const r = recorder(input);
+  const { a } = r;
+  function sort(lo: number, hi: number) {
+    if (lo > hi) return;
+    if (lo === hi) {
+      r.settled.add(lo);
+      return;
+    }
+    const p = a[hi].value;
+    let i = lo;
+    for (let j = lo; j < hi; j++) {
+      const x = a[j].value;
+      r.ask([j, hi], x < p ? `${x} < ${p}: nach links.` : `${x} > ${p}: bleibt rechts.`, {
+        prompt: `Ist ${x} kleiner als das Pivot ${p}?`,
+        yes: "Ja",
+        no: "Nein",
+        answer: x < p,
       });
-      [a[i], a[min]] = [a[min], a[i]];
-      swaps++;
+      if (x < p) {
+        r.swap(i, j);
+        i++;
+      }
+    }
+    if (i !== hi) {
+      r.show([i, hi], `Pivot ${p} kommt an seinen Platz.`);
+      r.swap(i, hi);
+    }
+    r.settled.add(i);
+    sort(lo, i - 1);
+    sort(i + 1, hi);
+  }
+  sort(0, a.length - 1);
+  return r.done();
+}
+
+/** Merge Sort: halbieren, beide Hälften sortieren, dann reißverschlussartig zusammenführen. */
+function mergeSteps(input: readonly Tile[]): LearnStep[] {
+  const r = recorder(input);
+  const { a } = r;
+  function sort(lo: number, hi: number) {
+    if (hi - lo <= 1) return;
+    const mid = Math.floor((lo + hi) / 2);
+    sort(lo, mid);
+    sort(mid, hi);
+    const left = a.slice(lo, mid);
+    const right = a.slice(mid, hi);
+    const merged: Tile[] = [];
+    const full = lo === 0 && hi === a.length; // letzter Durchgang: was einsortiert ist, ist fertig
+    const write = () => a.splice(lo, hi - lo, ...merged, ...left, ...right);
+    while (left.length && right.length) {
+      const L = lo + merged.length;
+      const R = L + left.length;
+      const [l, rv] = [left[0].value, right[0].value];
+      r.ask([L, R], `${Math.min(l, rv)} ist kleiner und kommt zuerst.`, {
+        prompt: "Welche Zahl kommt zuerst?",
+        yes: String(l),
+        no: String(rv),
+        answer: l <= rv,
+      });
+      merged.push(l <= rv ? left.shift()! : right.shift()!);
+      write();
+      if (full) r.settled.add(lo + merged.length - 1);
+    }
+    merged.push(...left, ...right);
+    left.length = right.length = 0;
+    write();
+  }
+  sort(0, a.length);
+  return r.done();
+}
+
+/** Heap Sort: Zahlen als Baum ordnen (Eltern größer als Kinder), dann immer die Spitze nach hinten. */
+function heapSteps(input: readonly Tile[]): LearnStep[] {
+  const r = recorder(input);
+  const { a } = r;
+  function siftDown(i: number, size: number) {
+    for (;;) {
+      const l = 2 * i + 1;
+      const rt = l + 1;
+      if (l >= size) return;
+      let c = l;
+      if (rt < size) {
+        const bigger = a[l].value >= a[rt].value;
+        r.ask([l, rt], `${Math.max(a[l].value, a[rt].value)} ist das größere Kind.`, {
+          prompt: "Welches Kind ist größer?",
+          yes: String(a[l].value),
+          no: String(a[rt].value),
+          answer: bigger,
+        });
+        c = bigger ? l : rt;
+      }
+      const [child, parent] = [a[c].value, a[i].value];
+      r.ask([i, c], child > parent ? `${child} > ${parent}: Kind steigt nach oben.` : `${parent} bleibt oben.`, swapQuestion(parent, child, child > parent));
+      if (child <= parent) return;
+      r.swap(i, c);
+      i = c;
     }
   }
-  out.push(finish(a, compares, swaps));
-  return out;
+  for (let i = Math.floor(a.length / 2) - 1; i >= 0; i--) siftDown(i, a.length);
+  for (let end = a.length - 1; end > 0; end--) {
+    r.show([0, end], `Größte Zahl ${a[0].value} kommt nach hinten.`);
+    r.swap(0, end);
+    r.settled.add(end);
+    siftDown(0, end);
+  }
+  return r.done();
 }
 
 export const LEARN_ALGORITHMS = {
   bubble: {
     label: "Bubble Sort",
-    idea: "Immer zwei Nachbarn vergleichen und tauschen, wenn der linke größer ist.",
-    everyday: "Wie Blasen im Wasser: Die größte Zahl steigt bei jeder Runde ganz nach rechts auf.",
-    howTo: [
-      "Fang ganz links an und vergleiche die ersten zwei Zahlen.",
-      "Ist die linke größer, tausch sie.",
-      "Geh eins weiter nach rechts und mach dasselbe bis zum Ende.",
-      "Jetzt steht die größte Zahl ganz rechts. Wiederhole alles für den Rest.",
-      "Gab es in einer Runde keinen Tausch, bist du fertig.",
-    ],
-    goodToKnow: "Sehr einfach zu verstehen, aber bei vielen Zahlen langsam. Fast sortierte Reihen sind schnell fertig.",
+    idea: "Nachbarn vergleichen und tauschen, bis nichts mehr getauscht wird.",
+    howTo: ["Zwei Nachbarn vergleichen.", "Ist der linke größer: tauschen.", "Die Größte wandert so nach rechts."],
+    complexity: { best: "n", average: "n²", worst: "n²", memory: "1" },
     steps: bubbleSteps,
   },
   insertion: {
     label: "Insertion Sort",
-    idea: "Eine Zahl nach der anderen nehmen und links an die richtige Stelle schieben.",
-    everyday: "Wie Spielkarten auf der Hand: Jede neue Karte steckst du gleich an die passende Stelle.",
-    howTo: [
-      "Links ist dein sortierter Bereich. Am Anfang ist das nur die erste Zahl.",
-      "Nimm die nächste Zahl dazu.",
-      "Ist sie kleiner als ihr linker Nachbar, rutscht sie eins nach links.",
-      "Das wiederholst du, bis links von ihr nichts Größeres mehr steht.",
-      "Dann kommt die nächste Zahl dran, bis alle einsortiert sind.",
-    ],
-    goodToKnow: "Gut bei wenigen oder fast sortierten Zahlen. So sortieren viele Menschen ganz von selbst.",
+    idea: "Jede Zahl links an die richtige Stelle schieben, wie Spielkarten.",
+    howTo: ["Nächste Zahl nehmen.", "Nach links schieben, solange links eine größere steht.", "Links ist alles sortiert."],
+    complexity: { best: "n", average: "n²", worst: "n²", memory: "1" },
     steps: insertionSteps,
   },
   selection: {
     label: "Selection Sort",
-    idea: "Die kleinste Zahl suchen und nach vorne holen, dann die nächstkleinere und so weiter.",
-    everyday: "Wie beim Aufstellen nach Größe: Wer ist der Kleinste? Nach vorne. Wer ist der Nächste?",
-    howTo: [
-      "Merk dir die erste Zahl als bisher kleinste.",
-      "Geh alle anderen durch. Findest du eine kleinere, merk dir die stattdessen.",
-      "Am Ende tauschst du die kleinste Zahl ganz nach vorne.",
-      "Der vordere Platz ist jetzt fertig. Mach dasselbe mit dem Rest.",
-    ],
-    goodToKnow: "Braucht immer gleich viele Vergleiche, egal wie die Zahlen liegen, tauscht aber sehr selten.",
+    idea: "Die kleinste Zahl suchen und nach vorne holen. Dann die nächste.",
+    howTo: ["Alle durchgehen, die Kleinste merken.", "Kleinste nach vorne tauschen.", "Mit dem Rest wiederholen."],
+    complexity: { best: "n²", average: "n²", worst: "n²", memory: "1" },
     steps: selectionSteps,
+  },
+  quick: {
+    label: "Quick Sort",
+    idea: "Ein Pivot wählen: Kleinere nach links, Größere nach rechts. Dann beide Seiten genauso.",
+    howTo: ["Letzte Zahl ist das Pivot.", "Kleinere nach links bringen.", "Pivot in die Mitte, Seiten einzeln sortieren."],
+    complexity: { best: "n log n", average: "n log n", worst: "n²", memory: "log n" },
+    steps: quickSteps,
+  },
+  merge: {
+    label: "Merge Sort",
+    idea: "Halbieren, beide Hälften sortieren, dann zusammenführen.",
+    howTo: ["Teilen, bis jede Gruppe nur eine Zahl hat.", "Zwei Gruppen zusammenführen:", "immer die kleinere vordere Zahl zuerst."],
+    complexity: { best: "n log n", average: "n log n", worst: "n log n", memory: "n" },
+    steps: mergeSteps,
+  },
+  heap: {
+    label: "Heap Sort",
+    idea: "Zahlen als Baum ordnen, die Größte steht oben. Die immer nach hinten.",
+    howTo: ["Kinder von Platz k: 2k+1 und 2k+2.", "Größeres Kind steigt auf, wenn es größer ist.", "Spitze nach hinten, Rest neu ordnen."],
+    complexity: { best: "n log n", average: "n log n", worst: "n log n", memory: "1" },
+    steps: heapSteps,
   },
 } satisfies Record<string, LearnAlgorithm>;
 

@@ -11,13 +11,12 @@ export default function Home() {
           als der Bot.
         </h1>
         <p className="max-w-[36ch] text-lg leading-relaxed text-pencil">
-          Acht Zahlen, durcheinander. Tausch die Balken, bis eine Treppe draus wird. Der Bot rechnet gleichzeitig mit.
+          Tausch die Balken, bis eine Treppe draus wird.
         </p>
         <figure className="mt-2 hidden flex-col gap-3 rounded-tile bg-card p-5 shadow-sheet ring-1 ring-graphite/5 md:flex">
           <div className="h-44 lg:h-52">
             <SortingDemo />
           </div>
-          <figcaption className="text-sm text-pencil">So sortiert der Bot mit Bubble Sort: immer zwei Nachbarn vergleichen.</figcaption>
         </figure>
       </section>
 

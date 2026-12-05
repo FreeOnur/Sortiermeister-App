@@ -31,13 +31,13 @@ export const COUNTDOWN_MS = 3000;
 /** So viel schneller als die Server-Messung darf die Zeit vom Browser sein (Hin- und Rückweg im Netz) */
 export const LATENCY_ALLOWANCE_MS = 400;
 /** Mindestens so lange braucht ein Mensch zum Hinschauen ... */
-export const MIN_REACTION_MS = 800;
+export const MIN_REACTION_MS = 400;
 /** ... und so lange pro Tausch (zwei Balken antippen oder einen ziehen) */
-export const MS_PER_SWAP = 350;
+export const MS_PER_SWAP = 200;
 /** Erster Tausch frühestens nach ... */
-export const MIN_FIRST_SWAP_MS = 300;
+export const MIN_FIRST_SWAP_MS = 250;
 /** ... und zwei Tausche nie dichter als ... (zweimal tippen dauert) */
-export const MIN_SWAP_GAP_MS = 150;
+export const MIN_SWAP_GAP_MS = 100;
 export const ROUND_MAX_AGE_MS = 30 * 60 * 1000;
 export const MAX_SWAPS = 200;
 /** Browser-Timer laufen etwas langsamer als gerechnet: so viel Spielraum beim Vergleich mit dem Bot */
@@ -46,9 +46,14 @@ export const BOT_TOLERANCE_MS = 250;
 type Payload = { v: 2; n: string; t: number; d: DifficultyApiName; a: AlgorithmId; s: number; tiles: number[] };
 
 // Auf globalThis, damit alle Routen im selben Server denselben Schlüssel und dieselbe Liste sehen.
-// Neuer Schlüssel bei jedem Neustart: dann gelten nur laufende Runden nicht mehr, sonst nichts.
+// Schlüssel aus ROUND_SECRET (steht nur in der .env auf dem Server): dann überleben laufende Runden
+// ein Update/Neustart. Fehlt er, gibt es bei jedem Start einen neuen (laufende Runden zählen dann nicht).
+const fromEnv = process.env.ROUND_SECRET ?? "";
 const store = globalThis as typeof globalThis & { __smRound?: { secret: Buffer; used: Map<string, number> } };
-const state = (store.__smRound ??= { secret: randomBytes(32), used: new Map() });
+const state = (store.__smRound ??= {
+  secret: fromEnv.length >= 32 ? Buffer.from(fromEnv) : randomBytes(32),
+  used: new Map(),
+});
 
 const b64 = (s: string) => Buffer.from(s).toString("base64url");
 const sign = (data: string) => createHmac("sha256", state.secret).update(data).digest("base64url");

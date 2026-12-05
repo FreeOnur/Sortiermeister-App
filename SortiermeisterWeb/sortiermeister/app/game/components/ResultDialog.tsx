@@ -15,6 +15,7 @@ export default function ResultDialog({
   moves,
   difficulty,
   saveState,
+  saveError,
   onAgain,
   onDifficulty,
 }: {
@@ -23,6 +24,8 @@ export default function ResultDialog({
   moves: number;
   difficulty: Difficulty;
   saveState: SaveState;
+  /** Grund, warum nicht gespeichert wurde (vom Server) */
+  saveError?: string;
   onAgain: () => void;
   onDifficulty: (id: DifficultyId) => void;
 }) {
@@ -69,7 +72,7 @@ export default function ResultDialog({
           <p className="mt-2 min-h-5 text-sm text-pencil" role="status">
             {saveState === "saving" && "Wird gespeichert"}
             {saveState === "saved" && `Steht jetzt in der Bestenliste ${difficulty.label}`}
-            {saveState === "error" && "Bestenliste nicht erreichbar, die Zeit wurde nicht gespeichert"}
+            {saveState === "error" && `Nicht gespeichert: ${saveError || "Bestenliste nicht erreichbar"}`}
           </p>
         )}
 

@@ -72,6 +72,7 @@ function Race({
   const botStepMs = speeds[session.difficulty] ?? difficulty.botStepMs;
   const race = useSortRace({ algorithm: session.algorithm, botStepMs, difficulty: difficulty.api });
   const [saveState, setSaveState] = useState<SaveState>("idle");
+  const [saveError, setSaveError] = useState("");
   const { start, phase, timeMs, proof } = race;
 
   // Erste Runde direkt beim Öffnen starten
@@ -93,7 +94,11 @@ function Race({
     }
     sendWinnerRecord({ name: session.playerName, timeMs, token, swaps, at })
       .then(() => !cancelled && setSaveState("saved"))
-      .catch(() => !cancelled && setSaveState("error"));
+      .catch((e: unknown) => {
+        if (cancelled) return;
+        setSaveError(e instanceof Error ? e.message : "");
+        setSaveState("error");
+      });
     return () => {
       cancelled = true;
     };
@@ -200,6 +205,7 @@ function Race({
           moves={race.moves}
           difficulty={difficulty}
           saveState={saveState}
+          saveError={saveError}
           onAgain={playAgain}
           // Andere Stufe: neue Session-Daten → neue Runde startet sofort (key in GamePage)
           onDifficulty={(id: DifficultyId) => setSession({ ...session, difficulty: id })}

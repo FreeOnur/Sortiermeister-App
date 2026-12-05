@@ -103,9 +103,17 @@ describe("Skript-Angriffe", () => {
     const { token, tiles } = createRound("Easy", "bubble", 3000, start);
     const round = readRound(token, start)!;
     const swaps = solve(tiles);
-    // Unter 2 Sekunden geht nie, egal wie wenige Tausche
-    const r = checkWin(round, swaps, 1800, start + COUNTDOWN_MS + 1800, human(swaps, 1800));
+    // Unter 1,2 Sekunden geht nie (jede Runde braucht mindestens 4 Tausche)
+    const r = checkWin(round, swaps, 1100, start + COUNTDOWN_MS + 1100, human(swaps, 1100));
     expect(r.ok).toBe(false);
+  });
+
+  it("ein echter sehr schneller Spieler (1,9 s) kommt in die Bestenliste", () => {
+    const { token, tiles } = createRound("Easy", "bubble", 3000, start);
+    const round = readRound(token, start)!;
+    const swaps = solve(tiles);
+    const r = checkWin(round, swaps, 1900, start + COUNTDOWN_MS + 1900, human(swaps, 1900));
+    expect(r).toEqual({ ok: true, timeMs: 1900 });
   });
 
   it("Tausche zu dicht hintereinander oder ohne Zeitpunkte = abgelehnt", () => {

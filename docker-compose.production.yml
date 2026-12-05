@@ -34,6 +34,8 @@ services:
       # Passwort für /zustimmungen. Steht nur in der .env auf dem Server, nie im Repo.
       # Leer = Seite aus.
       - ADMIN_PASSWORD=${SORTIERMEISTER_ADMIN_PASSWORD:-}
+      # Schlüssel für die Runden-Tickets (mind. 32 Zeichen), nur in der .env. Leer = neuer bei jedem Start.
+      - ROUND_SECRET=${SORTIERMEISTER_ROUND_SECRET:-}
     depends_on:
       - api
     networks:

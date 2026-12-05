@@ -8,15 +8,15 @@
  * Bedienung (Maus und Finger gleich), NUR in deiner Reihe:
  *  - Antippen: erster Tipp wählt aus, zweiter Tipp tauscht. Geht immer.
  *  - Ziehen (Drag & Drop, im Admin-Panel abschaltbar): Balken festhalten, er hängt am Finger.
- *    Der Balken darunter rutscht schon mal auf den frei gewordenen Platz (Vorschau),
+ *    Das Ziel bekommt einen gestrichelten Rahmen (es bewegt sich NICHT),
  *    loslassen = tauschen. Zurück auf den eigenen Platz ziehen = abbrechen.
  *  Die GANZE Spalte ist die Tippfläche, nicht nur der Balken. So trifft man auch die kleine 3.
  *
  * Warum flüssig: Während des Ziehens wird der Balken direkt über einen MotionValue bewegt
  * (kein React-Neuzeichnen pro Mausbewegung). Neu gezeichnet wird nur, wenn sich das Ziel ändert.
- * Platztausch (Antippen, Ziehen, Bot) per FLIP: nach dem Tausch bekommt jeder Balken, der den Platz
- * gewechselt hat, seine alte Position als Verschiebung dazu und federt dann auf 0. Beim Loslassen
- * steht der Balken also genau dort weiter, wo der Finger ihn hingezogen hat, und gleitet ins Fach.
+ * Platztausch (Antippen, Ziehen, Bot): Die zwei Balken wechseln SOFORT ihr Fach und "ploppen" dort
+ * kurz weich auf (wachsen von unten aus ihrem Fach). Kein Balken läuft je durch einen anderen
+ * hindurch, daher können nie zwei übereinander liegen. Nur der Balken am Finger schwebt beim Ziehen.
  */
 import { animate, motion, motionValue, useReducedMotion, type MotionValue } from "framer-motion";
 import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent } from "react";
@@ -45,10 +45,10 @@ type BarsProps = {
 };
 
 /** Feder für Vorschau beim Ziehen und Zurückgleiten: kritisch gedämpft, schießt nie übers Ziel */
-const SWAP_SPRING = { type: "spring", stiffness: 520, damping: 46 } as const;
-/** Platztausch: feste Dauer, sanft auslaufend, ohne Nachschwingen */
-const SWAP_EASE = [0.22, 0.9, 0.3, 1] as const;
-const SWAP_SECONDS = 0.32;
+/** Platztausch-Plopp: Balken wächst in seinem Fach von klein auf volle Größe */
+const POP_EASE = [0.22, 0.9, 0.3, 1] as const;
+const POP_SECONDS = 0.24;
+const POP_FROM = 0.8;
 const LIFT_SPRING = { type: "spring", stiffness: 500, damping: 30 } as const;
 
 /** Läuft gerade ein Ziehen: alles, was nur die Handler brauchen (kein Neuzeichnen nötig) */
@@ -96,14 +96,21 @@ export default function Bars({
     if (!mv) offsets.set(id, (mv = motionValue(0)));
     return mv;
   };
-  // Beim Tauschen: kleiner Hüpfer nach oben (hop) und Ebene (z), damit Balken sauber
-  // übereinander statt ineinander laufen
-  const [lifts] = useState(() => new Map<number, { hop: MotionValue<number>; z: MotionValue<number> }>());
-  const liftFor = (id: number) => {
-    let l = lifts.get(id);
-    if (!l) lifts.set(id, (l = { hop: motionValue(0), z: motionValue(2) })); // 2 = normale Ebene
-    return l;
+  // Größe pro Feld für den Plopp nach dem Tausch (wächst vom Fachboden aus, bleibt immer im eigenen Fach)
+  const [pops] = useState(() => new Map<number, MotionValue<number>>());
+  const popFor = (id: number) => {
+    let mv = pops.get(id);
+    if (!mv) pops.set(id, (mv = motionValue(1)));
+    return mv;
   };
+  const pop = (id: number, seconds = POP_SECONDS) => {
+    const mv = popFor(id);
+    if (reduceMotion) return mv.jump(1);
+    mv.jump(POP_FROM);
+    animate(mv, 1, { type: "tween", ease: POP_EASE, duration: seconds });
+  };
+  /** Alle Balken sofort ins eigene Fach (nie gleiten: Gleiten = durch andere hindurch) */
+  const snapAll = () => offsets.forEach((mv) => mv.jump(0));
   // Nur das, was man sieht: welcher Balken hängt am Finger, über welchem Platz ist er
   const [dragView, setDragView] = useState<{ fromId: number; over: number } | null>(null);
   const view = disabled ? null : dragView; // Runde vorbei: laufendes Ziehen zählt nicht mehr
@@ -115,58 +122,40 @@ export default function Bars({
     setWasDisabled(disabled);
     if (disabled) setDragView(null);
   }
-  useEffect(() => {
+  // useLayoutEffect: vor dem Zeichnen, sonst steht der gezogene Balken einen Frame lang über einem anderen
+  useLayoutEffect(() => {
     if (!disabled) return;
     dragRef.current = null;
-    offsets.forEach((mv) => (reduceMotion ? mv.set(0) : animate(mv, 0, SWAP_SPRING)));
-  }, [disabled, offsets, reduceMotion]);
+    offsets.forEach((mv) => mv.jump(0));
+  }, [disabled, offsets]);
 
-  const glide = (mv: MotionValue<number>, to: number) => {
-    if (reduceMotion) mv.set(to);
-    else animate(mv, to, SWAP_SPRING);
-  };
-
-  // FLIP: Reihenfolge geändert → jeder umgezogene Balken startet optisch an seiner alten Stelle.
-  // Läuft vor dem Zeichnen, daher sieht man nie einen Sprung.
+  // Reihenfolge geändert → die umgezogenen Balken ploppen in ihrem neuen Fach auf.
+  // Läuft vor dem Zeichnen: man sieht nie einen Zwischenzustand.
   const prevOrder = useRef<number[]>([]);
   useLayoutEffect(() => {
     const ids = tiles.map((t) => t.id);
     const before = prevOrder.current;
     prevOrder.current = ids;
-    const list = listRef.current;
-    if (!list || before.length !== ids.length) return;
-    const centers = Array.from(list.children, (li) => {
-      const el = li as HTMLElement;
-      return el.offsetLeft + el.offsetWidth / 2;
-    });
+    if (before.length !== ids.length) return;
     // Bot: fertig, bevor der nächste Schritt kommt
-    const duration = swapMs ? Math.min(swapMs * 0.8, 260) / 1000 : SWAP_SECONDS;
+    const seconds = swapMs ? Math.min(swapMs * 0.7, POP_SECONDS * 1000) / 1000 : POP_SECONDS;
     ids.forEach((id, index) => {
       const old = before.indexOf(id);
       if (old === -1 || old === index) return;
-      const mv = offsetFor(id);
-      // jump statt set: kein Schwung aus dem Sprung mitnehmen
-      if (reduceMotion) return mv.jump(0);
-      const delta = centers[old] - centers[index];
-      mv.jump(mv.get() + delta);
-      animate(mv, 0, { type: "tween", ease: SWAP_EASE, duration });
-      if (Math.abs(delta) < 4) return; // nach dem Ziehen schon fast am Platz: kein Hüpfer
-      // Wer nach links wandert, hüpft und läuft OBEN drüber; der andere läuft unten HINTER den anderen durch
-      const { hop, z } = liftFor(id);
-      const overTop = delta > 0;
-      z.set(overTop ? 6 : 1); // 1 = unter den ruhenden Balken (2), nie unter den Hintergrund
-      if (overTop) animate(hop, [0, swapMs ? -6 : -26, 0], { duration, ease: "easeInOut" });
-      window.setTimeout(() => z.set(2), duration * 1000 + 30);
+      offsetFor(id).jump(0);
+      pop(id, seconds);
     });
-    // offsetFor/liftFor nur Zugriff auf stabile Maps
+    // offsetFor/pop nur Zugriff auf stabile Maps
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tiles, offsets, reduceMotion, swapMs]);
 
   /** Alles zurück an seinen Platz (abbrechen) */
   function resetDrag() {
+    const d = dragRef.current;
     dragRef.current = null;
     setDragView(null);
-    offsets.forEach((mv) => glide(mv, 0));
+    snapAll();
+    if (d?.moved) pop(d.fromId); // zurück ins eigene Fach: kurz aufploppen statt durch Nachbarn gleiten
   }
   const resetRef = useRef(resetDrag);
   useEffect(() => {
@@ -238,9 +227,7 @@ export default function Bars({
 
     const over = nearestIndex(d.centers, event.clientX);
     if (over === d.over) return;
-    // Alter Zielbalken zurück, neuer rutscht auf den frei gewordenen Platz (Vorschau des Tauschs)
-    if (d.over !== d.from) glide(offsetFor(tiles[d.over].id), 0);
-    if (over !== d.from) glide(offsetFor(tiles[over].id), d.centers[d.from] - d.centers[over]);
+    // Ziel bleibt stehen und bekommt nur einen Rahmen (isTarget): nichts anderes bewegt sich
     d.over = over;
     setDragView({ fromId: d.fromId, over });
     navigator.vibrate?.(4);
@@ -264,9 +251,9 @@ export default function Bars({
     }
     dragRef.current = null;
     setDragView(null);
-    // Erst alle Balken Richtung Platz schicken: Klappt der Tausch nicht (Runde gerade vorbei),
-    // bleibt so nichts verschoben. Klappt er, setzt der FLIP oben die zwei getauschten richtig an.
-    offsets.forEach((mv) => glide(mv, 0));
+    // Alles sofort ins Fach; der Tausch selbst ploppt dann die zwei Balken (Effekt oben).
+    // Klappt der Tausch nicht (Runde gerade vorbei), steht trotzdem alles sauber.
+    snapAll();
     onSwap?.(d.from, d.over);
   }
 
@@ -336,8 +323,8 @@ export default function Bars({
           <motion.li
             key={tile.id}
             className="relative flex h-full min-w-0 flex-1 items-end"
-            // Ziehen ganz oben, sonst die Ebene aus dem Tausch (siehe liftFor)
-            style={{ y: liftFor(tile.id).hop, zIndex: dragging ? 10 : isTarget ? 5 : liftFor(tile.id).z }}
+            // Ziehen ganz oben. Plopp wächst vom Boden des eigenen Fachs aus (nie breiter als das Fach)
+            style={{ scale: popFor(tile.id), originY: 1, zIndex: dragging ? 10 : isTarget ? 5 : 2 }}
           >
             {interactive ? (
               <button

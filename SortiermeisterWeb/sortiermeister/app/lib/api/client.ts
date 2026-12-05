@@ -14,7 +14,12 @@ export async function fetchFromAPI<T>(endpoint: string, options?: RequestInit): 
     headers: { "Content-Type": "application/json", ...options?.headers },
   });
   if (!response.ok) {
-    throw new ApiError(response.status, `Server antwortet mit ${response.status}`);
+    // Grund vom Server mitnehmen (z. B. "Der Bot war schneller"), sonst nur die Nummer
+    const reason = await response
+      .json()
+      .then((b: { error?: unknown }) => (typeof b?.error === "string" ? b.error : null))
+      .catch(() => null);
+    throw new ApiError(response.status, reason ?? `Server antwortet mit ${response.status}`);
   }
   return response.json() as Promise<T>;
 }

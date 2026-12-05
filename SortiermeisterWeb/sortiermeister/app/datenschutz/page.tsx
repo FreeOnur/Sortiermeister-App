@@ -83,7 +83,7 @@ export default function DatenschutzPage() {
         <Section title="4. Fotos genauer">
           <ul className="list-disc space-y-1 pl-5">
             <li>Vor jedem Spiel fragen wir: Dürfen wir beim Spielen Fotos von dir machen und verwenden?</li>
-            <li>Mitspielen ist nur mit „Ja“ möglich. Bei „Nein“ speichern wir nur diese Entscheidung und du kannst nicht mitspielen. Das Mitspielen selbst ist freiwillig.</li>
+            <li>Die Antwort ist freiwillig. Bei „Nein“ spielst du ganz normal mit und es entstehen dir keine Nachteile, wir fotografieren dich nur nicht.</li>
             <li>Bei „Ja“ verwenden wir Fotos nur für: {PHOTO_CONSENT_PURPOSES.join(", ")}.</li>
             <li>Du bekommst dafür kein Geld. Wir verwenden keine Fotos, die dich bloßstellen oder deinen berechtigten Interessen schaden.</li>
             <li>Wenn du unter 14 Jahre alt bist, brauchen wir zusätzlich die Zustimmung deiner Eltern bzw. Erziehungsberechtigten.</li>

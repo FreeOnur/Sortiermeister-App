@@ -27,11 +27,11 @@ export default function GameView({ dragDrop: initialDragDrop, botSpeeds }: { dra
   const { session, ready } = useSession();
 
   useEffect(() => {
-    // Ohne Session oder ohne Ja zu Fotos kein Spiel
-    if (ready && (!session || !session.photoConsent)) router.replace("/");
+    // Ohne Session (Name, Stufe, Foto-Antwort) zurück zur Startseite
+    if (ready && !session) router.replace("/");
   }, [ready, session, router]);
 
-  if (!session || !session.photoConsent) return null;
+  if (!session) return null;
   // key: neue Einstellungen = komplett neues Spiel
   return (
     <Race

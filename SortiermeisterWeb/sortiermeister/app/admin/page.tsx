@@ -2,6 +2,7 @@
  * /admin: Admin-Panel, nur mit Passwort. Steht absichtlich nicht im Menü.
  *  - Einstellungen: welche Algorithmen der Bot haben darf (Standard: nur Bubble Sort).
  *  - Bedienung: ob man im Spiel Balken ziehen darf (Drag & Drop) oder nur antippen.
+ *  - Bot-Tempo: wie schnell der Bot pro Stufe ist.
  *  - Foto-Zustimmungen: wer Ja oder Nein gesagt hat (nur lesen). Pro Name zählt die neueste.
  */
 import type { Metadata } from "next";
@@ -15,7 +16,8 @@ import {
   latestPerName,
   verifyToken,
 } from "../lib/adminAuth";
-import { getBotAlgorithms, getDragDrop } from "../lib/settings";
+import { BOT_SPEED_MAX, BOT_SPEED_MIN, DEFAULT_BOT_SPEEDS, getBotAlgorithms, getBotSpeeds, getDragDrop } from "../lib/settings";
+import { DIFFICULTIES } from "../lib/difficulty";
 import { ALGORITHM_IDS, ALGORITHMS } from "../game/algorithms";
 
 export const metadata: Metadata = { title: "Admin", robots: { index: false, follow: false } };
@@ -24,9 +26,9 @@ export const dynamic = "force-dynamic";
 export default async function AdminPage({
   searchParams,
 }: {
-  searchParams: Promise<{ fehler?: string; einstellungen?: string; bedienung?: string }>;
+  searchParams: Promise<{ fehler?: string; einstellungen?: string; bedienung?: string; tempo?: string }>;
 }) {
-  const { fehler, einstellungen, bedienung } = await searchParams;
+  const { fehler, einstellungen, bedienung, tempo } = await searchParams;
   const loggedIn = verifyToken((await cookies()).get(ADMIN_COOKIE)?.value);
 
   return (
@@ -47,6 +49,7 @@ export default async function AdminPage({
         <>
           <Settings status={einstellungen} />
           <Controls status={bedienung} />
+          <Speeds status={tempo} />
           <ConsentList />
         </>
       ) : (
@@ -138,6 +141,55 @@ async function Controls({ status }: { status?: string }) {
   );
 }
 
+/** Sekunden schön anzeigen: 650 → "0,65" */
+const toSeconds = (ms: number) => (ms / 1000).toLocaleString("de-AT", { maximumFractionDigits: 3 });
+
+async function Speeds({ status }: { status?: string }) {
+  const speeds = await getBotSpeeds();
+  return (
+    <form action="/api/admin/settings" method="post" className="flex flex-col gap-4 rounded-tile bg-card p-6 shadow-sheet ring-1 ring-graphite/5">
+      <input type="hidden" name="bereich" value="tempo" />
+      <h2 className="text-2xl font-extrabold tracking-tight">Bot-Tempo</h2>
+      <p className="text-pencil">
+        Sekunden pro Bot-Schritt. Kleiner = schnellerer Bot. Erlaubt: {toSeconds(BOT_SPEED_MIN)} bis {toSeconds(BOT_SPEED_MAX)} s.
+      </p>
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        {DIFFICULTIES.map((d) => (
+          <label key={d.id} className="flex flex-col gap-1 font-semibold">
+            {d.label}
+            <span className="flex items-center gap-2">
+              <input
+                type="number"
+                name={`speed_${d.id}`}
+                inputMode="decimal"
+                min={BOT_SPEED_MIN / 1000}
+                max={BOT_SPEED_MAX / 1000}
+                step={0.01}
+                defaultValue={speeds[d.id] / 1000}
+                required
+                className="h-12 w-full rounded-tile border border-graphite/15 bg-sheet px-3 text-lg font-normal focus:border-ink focus:outline-none focus:ring-2 focus:ring-ink/20"
+              />
+              <span className="text-pencil">s</span>
+            </span>
+            <span className="text-xs font-normal text-pencil">Standard {toSeconds(DEFAULT_BOT_SPEEDS[d.id])} s</span>
+          </label>
+        ))}
+      </div>
+      <div className="flex flex-wrap items-center gap-3">
+        <button type="submit" className="h-12 rounded-tile bg-ink px-6 font-bold text-white transition-transform active:scale-[0.98]">
+          Speichern
+        </button>
+        <button type="submit" name="reset" value="1" formNoValidate className="h-12 rounded-tile px-5 font-semibold ring-1 ring-graphite/15">
+          Standard
+        </button>
+        {status === "ok" && <span className="font-semibold text-ink">Gespeichert. Gilt ab der nächsten Runde.</span>}
+        {status === "ungueltig" && <span className="text-redpen">Bitte nur Werte von {toSeconds(BOT_SPEED_MIN)} bis {toSeconds(BOT_SPEED_MAX)} s.</span>}
+        {status === "fehler" && <span className="text-redpen">Speichern hat nicht geklappt.</span>}
+      </div>
+    </form>
+  );
+}
+
 async function ConsentList() {
   let rows: ReturnType<typeof latestPerName>;
   try {
@@ -175,7 +227,7 @@ async function ConsentList() {
             <tbody>
               {rows.map(({ latest, count }) => (
                 <tr key={latest.id} className="border-b border-grid last:border-b-0">
-                  <td className="max-w-0 truncate py-3 pl-5 pr-4 text-lg">{latest.name}</td>
+                  <td className="py-3 pl-5 pr-4 text-lg leading-tight [overflow-wrap:anywhere]">{latest.name}</td>
                   <td className="py-3">
                     <span
                       className={`rounded-full px-2.5 py-0.5 text-sm font-semibold ${

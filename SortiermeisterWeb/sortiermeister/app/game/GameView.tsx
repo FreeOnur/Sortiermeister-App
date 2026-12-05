@@ -4,8 +4,8 @@
  * startet eine Runde und zeigt deine Bahn und die des Bots übereinander.
  * Die eigentliche Logik steckt in useSortRace.ts.
  *
- * dragDrop kommt aus dem Admin-Panel (page.tsx liest es auf dem Server). Bei "Nochmal spielen"
- * wird es neu geholt, damit eine Änderung im Admin-Panel ab der nächsten Runde gilt.
+ * dragDrop und botSpeeds kommen aus dem Admin-Panel (page.tsx liest sie auf dem Server). Bei "Nochmal spielen"
+ * werden sie neu geholt, damit eine Änderung im Admin-Panel ab der nächsten Runde gilt.
  */
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -20,8 +20,9 @@ import ResultDialog, { type SaveState } from "./components/ResultDialog";
 import { getDifficulty, type DifficultyId } from "../lib/difficulty";
 import { countInPlace, TILE_COUNT } from "../lib/numbers";
 import { sendWinnerRecord } from "../lib/api/winnerRecords";
+import type { BotSpeeds } from "../lib/settings";
 
-export default function GameView({ dragDrop: initialDragDrop }: { dragDrop: boolean }) {
+export default function GameView({ dragDrop: initialDragDrop, botSpeeds }: { dragDrop: boolean; botSpeeds: BotSpeeds }) {
   const router = useRouter();
   const { session, ready } = useSession();
 
@@ -37,27 +38,39 @@ export default function GameView({ dragDrop: initialDragDrop }: { dragDrop: bool
       key={`${session.playerName}-${session.algorithm}-${session.difficulty}-${session.photoConsent}`}
       session={session}
       initialDragDrop={initialDragDrop}
+      initialSpeeds={botSpeeds}
     />
   );
 }
 
-/** Aktuelle Einstellung vom Server holen. Bei Fehlern bleibt es, wie es war. */
-async function fetchDragDrop(): Promise<boolean | null> {
+/** Aktuelle Einstellungen vom Server holen. Bei Fehlern bleibt es, wie es war (null). */
+async function fetchSettings(): Promise<{ dragDrop: boolean; botSpeeds: BotSpeeds } | null> {
   try {
     const res = await fetch("/api/settings", { cache: "no-store" });
     if (!res.ok) return null;
-    const data = (await res.json()) as { dragDrop?: unknown };
-    return typeof data.dragDrop === "boolean" ? data.dragDrop : null;
+    const data = (await res.json()) as { dragDrop?: unknown; botSpeeds?: unknown };
+    if (typeof data.dragDrop !== "boolean" || typeof data.botSpeeds !== "object" || !data.botSpeeds) return null;
+    return { dragDrop: data.dragDrop, botSpeeds: data.botSpeeds as BotSpeeds };
   } catch {
     return null;
   }
 }
 
-function Race({ session, initialDragDrop }: { session: SessionData; initialDragDrop: boolean }) {
+function Race({
+  session,
+  initialDragDrop,
+  initialSpeeds,
+}: {
+  session: SessionData;
+  initialDragDrop: boolean;
+  initialSpeeds: BotSpeeds;
+}) {
   const { setSession } = useSession();
   const [dragDrop, setDragDrop] = useState(initialDragDrop);
+  const [speeds, setSpeeds] = useState(initialSpeeds);
   const difficulty = getDifficulty(session.difficulty);
-  const race = useSortRace({ algorithm: session.algorithm, botStepMs: difficulty.botStepMs });
+  const botStepMs = speeds[session.difficulty] ?? difficulty.botStepMs;
+  const race = useSortRace({ algorithm: session.algorithm, botStepMs });
   const [saveState, setSaveState] = useState<SaveState>("idle");
   const { start, phase, timeMs } = race;
 
@@ -83,8 +96,12 @@ function Race({ session, initialDragDrop }: { session: SessionData; initialDragD
   function playAgain() {
     setSaveState("idle");
     start();
-    // Während des Countdowns (3 s) die Admin-Einstellung auffrischen
-    fetchDragDrop().then((on) => on !== null && setDragDrop(on));
+    // Während des Countdowns (3 s) die Admin-Einstellungen auffrischen
+    fetchSettings().then((settings) => {
+      if (!settings) return;
+      setDragDrop(settings.dragDrop);
+      setSpeeds(settings.botSpeeds);
+    });
   }
 
   const playing = phase === "playing";

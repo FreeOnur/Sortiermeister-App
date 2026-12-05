@@ -7,17 +7,20 @@ import { useEffect, useState } from "react";
 import { useReducedMotion } from "framer-motion";
 import Bars from "./Bars";
 import { bubbleSort } from "../game/algorithms/bubbleSort";
-import type { Tile } from "../lib/numbers";
+import { isFairStart, type Tile } from "../lib/numbers";
 
 const START: Tile[] = [31, 9, 44, 17, 3, 26, 50, 12].map((value, id) => ({ id, value }));
 
+/** Neu mischen, bis es weder (fast) sortiert noch (fast) umgekehrt ist. */
 function shuffle(tiles: Tile[]): Tile[] {
-  const copy = [...tiles];
-  for (let i = copy.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [copy[i], copy[j]] = [copy[j], copy[i]];
+  for (;;) {
+    const copy = [...tiles];
+    for (let i = copy.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [copy[i], copy[j]] = [copy[j], copy[i]];
+    }
+    if (isFairStart(copy)) return copy;
   }
-  return copy;
 }
 
 export default function SortingDemo() {

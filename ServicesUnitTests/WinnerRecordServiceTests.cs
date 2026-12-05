@@ -97,6 +97,22 @@ namespace ServicesUnitTests
             });
         }
         [Test]
+        public void GetTopRecords_SameName_KeepsOnlyFastest()
+        {
+            _Service.CreateRecord(CreateTestDto("Onur", 2000));
+            _Service.CreateRecord(CreateTestDto("onur ", 1500));
+            _Service.CreateRecord(CreateTestDto("Mia", 1800));
+            _Service.CreateRecord(CreateTestDto("Onur", 1700));
+
+            var records = _Service.GetTopRecords(10);
+            Assert.Multiple(() =>
+            {
+                Assert.That(records.Count, Is.EqualTo(2));
+                Assert.That(records[0].Time, Is.EqualTo(TimeSpan.FromMilliseconds(1500)));
+                Assert.That(records[1].Name, Is.EqualTo("Mia"));
+            });
+        }
+        [Test]
         public void GetTopRecords_NoRecords_ReturnsEmptyList()
         {
             var records = _Service.GetTopRecords(2);

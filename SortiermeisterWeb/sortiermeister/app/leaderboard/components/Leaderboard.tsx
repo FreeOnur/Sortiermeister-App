@@ -105,7 +105,7 @@ function RecordsTable({ records, showDifficulty, difficulty }: { records: Winner
           return (
             <tr key={record.id} className="border-b border-grid last:border-b-0">
               <td className={`py-4 pl-4 font-mono text-lg font-bold tabular sm:pl-6 ${first ? "text-ink" : "text-pencil"}`}>{index + 1}</td>
-              <td className={`max-w-0 truncate py-4 pr-4 ${first ? "text-xl font-bold" : "text-lg"}`}>{record.name}</td>
+              <td className={`py-4 pr-4 leading-tight [overflow-wrap:anywhere] ${first ? "text-xl font-bold" : "text-lg"}`}>{record.name}</td>
               {showDifficulty && (
                 <td className="hidden py-4 text-sm text-pencil sm:table-cell">
                   {difficultyFromApi(record.difficulty)?.label ?? "ohne Stufe"}

@@ -1,6 +1,6 @@
 # Sortiermeister
 
-Sortier acht Zahlen schneller als der Bot. Du tauschst Balken per Antippen oder per Drag & Drop (Maus oder Finger, im Admin-Panel abschaltbar), der Bot sortiert gleichzeitig mit Bubble Sort oder Insertion Sort. Wer gewinnt, landet in der Bestenliste, getrennt nach Schwierigkeit.
+Sortier acht Zahlen schneller als der Bot. Du tauschst Balken per Antippen oder per Drag & Drop (Maus oder Finger, im Admin-Panel abschaltbar), der Bot sortiert gleichzeitig mit Bubble Sort oder Insertion Sort. Wer gewinnt, landet in der Bestenliste, getrennt nach Schwierigkeit. Pro Name zählt nur die schnellste Zeit (Groß-/Kleinschreibung egal), lange Namen werden umgebrochen statt abgeschnitten.
 
 | Stufe | Bot macht einen Vergleich alle |
 | --- | --- |
@@ -58,6 +58,7 @@ Windows: Doppelklick auf `start-lokal.bat` (braucht Docker Desktop). Ohne Docker
 
 - **Bot-Algorithmen**: welche Algorithmen man auf der Startseite für den Bot wählen kann. Standard: nur Bubble Sort, dann gibt es gar keine Auswahl. Mehrere angehakt = Auswahl erscheint.
 - **Bedienung im Spiel**: „Drag & Drop erlaubt“ an/aus. An (Standard): Balken auf einen anderen ziehen, der andere rutscht schon als Vorschau ins freie Fach, loslassen tauscht. Aus: nur zwei Balken nacheinander antippen. Antippen geht immer. Gilt ab der nächsten Runde (Seite laden oder „Nochmal spielen“). Nur deine Balken lassen sich ziehen, Bot und Demos nie.
+- **Bot-Tempo**: Sekunden pro Bot-Schritt für jede Stufe (0,03 bis 3 s), Knopf „Standard“ setzt zurück. Gilt ab der nächsten Runde.
 - **Foto-Zustimmungen**: wer Ja oder Nein gesagt hat (nur lesen), pro Name die neueste Entscheidung, Download als CSV für Excel.
 
 Das Passwort steht nur auf dem Server in `.env` (nie im Repo):
@@ -139,7 +140,7 @@ app/
 
 ## Häufige Änderungen
 
-**Bot-Tempo einer Stufe ändern**: nur `app/lib/difficulty.ts`, Wert `botStepMs`.
+**Bot-Tempo einer Stufe ändern**: im Admin-Panel unter „Bot-Tempo“ (gilt sofort ab der nächsten Runde). Der Standardwert steht in `app/lib/difficulty.ts` (`botStepMs`).
 
 **Neue Stufe hinzufügen**:
 1. Eintrag in `app/lib/difficulty.ts` (Website).

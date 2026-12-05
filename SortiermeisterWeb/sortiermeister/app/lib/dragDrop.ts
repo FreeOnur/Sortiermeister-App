@@ -3,8 +3,24 @@
  * `centers` = x-Mitte jeder Spalte in Bildschirm-Pixeln, von links nach rechts.
  */
 
-/** Ab so vielen Pixeln Bewegung zählt es als Ziehen statt Antippen */
-export const DRAG_THRESHOLD = 6;
+/**
+ * Ab so vielen Pixeln Bewegung zählt es als Ziehen statt Antippen.
+ * Finger wackeln beim Tippen deutlich mehr als eine Maus, darum mehr Spielraum bei Touch/Stift.
+ */
+export const DRAG_THRESHOLD = 8;
+export const DRAG_THRESHOLD_TOUCH = 18;
+
+export function dragThreshold(pointerType: string): number {
+  return pointerType === "mouse" ? DRAG_THRESHOLD : DRAG_THRESHOLD_TOUCH;
+}
+
+/** Losgelassen über dem eigenen Platz, kaum bewegt und schnell: das war ein Tipp, kein abgebrochenes Ziehen. */
+export const TAP_MAX_DISTANCE = 32;
+export const TAP_MAX_MS = 350;
+
+export function isTapAfterAll(maxDistance: number, durationMs: number): boolean {
+  return maxDistance < TAP_MAX_DISTANCE && durationMs < TAP_MAX_MS;
+}
 
 /** Über welcher Spalte ist der Finger gerade? Die mit der nächsten Mitte (außerhalb: die äußerste). */
 export function nearestIndex(centers: readonly number[], x: number): number {

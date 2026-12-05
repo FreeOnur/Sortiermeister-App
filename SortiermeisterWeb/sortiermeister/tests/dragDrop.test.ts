@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { clampOffset, DRAG_THRESHOLD, isDragStart, nearestIndex } from "../app/lib/dragDrop";
-import { DEFAULT_DRAG_DROP, parseDragDrop } from "../app/lib/settings";
+import { clampOffset, DRAG_THRESHOLD, dragThreshold, isDragStart, isTapAfterAll, nearestIndex } from "../app/lib/dragDrop";
+import { DEFAULT_BOT_SPEEDS, DEFAULT_DRAG_DROP, formatBotSpeeds, parseBotSpeeds, parseDragDrop } from "../app/lib/settings";
 
 // 8 Spalten, 50 px breit, Mitten bei 25, 75, ... 375
 const centers = Array.from({ length: 8 }, (_, i) => 25 + i * 50);
@@ -41,7 +41,7 @@ describe("Ziehen oder Antippen?", () => {
   it("ab der Schwelle (in jede Richtung) ist es Ziehen", () => {
     expect(isDragStart(DRAG_THRESHOLD, 0)).toBe(true);
     expect(isDragStart(-30, 0)).toBe(true);
-    expect(isDragStart(5, 5)).toBe(true);
+    expect(isDragStart(6, 6)).toBe(true);
   });
 });
 
@@ -56,5 +56,35 @@ describe("Admin-Einstellung Drag & Drop", () => {
   it("liest on/off", () => {
     expect(parseDragDrop("on")).toBe(true);
     expect(parseDragDrop("off")).toBe(false);
+  });
+});
+
+describe("Tippen statt Ziehen", () => {
+  it("Finger braucht mehr Bewegung als die Maus, bevor es Ziehen ist", () => {
+    expect(dragThreshold("touch")).toBeGreaterThan(dragThreshold("mouse"));
+    expect(isDragStart(12, 0, dragThreshold("touch"))).toBe(false); // wackeliger Tipp
+    expect(isDragStart(12, 0, dragThreshold("mouse"))).toBe(true);
+  });
+
+  it("kurz gewackelt und gleich los = Tipp, lang festgehalten oder weit gezogen = kein Tipp", () => {
+    expect(isTapAfterAll(20, 150)).toBe(true);
+    expect(isTapAfterAll(20, 900)).toBe(false);
+    expect(isTapAfterAll(80, 150)).toBe(false);
+  });
+});
+
+describe("Bot-Tempo aus dem Admin-Panel", () => {
+  it("liest gespeicherte Werte, Kaputtes wird Standard", () => {
+    const s = parseBotSpeeds("easy:500,hard:9999,medium:abc,superhard:40,foo:1");
+    expect(s.easy).toBe(500);
+    expect(s.hard).toBe(DEFAULT_BOT_SPEEDS.hard); // zu groß
+    expect(s.medium).toBe(DEFAULT_BOT_SPEEDS.medium);
+    expect(s.superhard).toBe(40);
+    expect(Object.keys(s)).toHaveLength(4);
+  });
+
+  it("nichts gespeichert = Standard, Hin und zurück bleibt gleich", () => {
+    expect(parseBotSpeeds(null)).toEqual(DEFAULT_BOT_SPEEDS);
+    expect(parseBotSpeeds(formatBotSpeeds(DEFAULT_BOT_SPEEDS))).toEqual(DEFAULT_BOT_SPEEDS);
   });
 });

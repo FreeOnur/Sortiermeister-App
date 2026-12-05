@@ -21,7 +21,7 @@
 import { animate, motion, motionValue, useReducedMotion, type MotionValue } from "framer-motion";
 import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent } from "react";
 import { MAX_VALUE, type Tile } from "../lib/numbers";
-import { clampOffset, isDragStart, nearestIndex } from "../lib/dragDrop";
+import { clampOffset, dragThreshold, isDragStart, isTapAfterAll, nearestIndex } from "../lib/dragDrop";
 
 type BarsProps = {
   tiles: readonly Tile[];
@@ -53,6 +53,11 @@ type DragInfo = {
   fromId: number;
   startX: number;
   startY: number;
+  startTime: number;
+  /** Ab wie vielen Pixeln es Ziehen ist (Maus weniger als Finger) */
+  threshold: number;
+  /** Weiteste Entfernung vom Startpunkt bisher */
+  maxDistance: number;
   /** x-Mitte jeder Spalte beim Anfassen */
   centers: number[];
   moved: boolean;
@@ -160,6 +165,9 @@ export default function Bars({
       fromId: tiles[index].id,
       startX: event.clientX,
       startY: event.clientY,
+      startTime: event.timeStamp,
+      threshold: dragThreshold(event.pointerType),
+      maxDistance: 0,
       centers,
       moved: false,
       over: index,
@@ -170,8 +178,10 @@ export default function Bars({
     const d = dragRef.current;
     if (!d || event.pointerId !== d.pointerId || disabled) return;
     const dx = event.clientX - d.startX;
+    const dy = event.clientY - d.startY;
+    d.maxDistance = Math.max(d.maxDistance, Math.hypot(dx, dy));
     if (!d.moved) {
-      if (!isDragStart(dx, event.clientY - d.startY)) return;
+      if (!isDragStart(dx, dy, d.threshold)) return;
       d.moved = true;
       setDragView({ fromId: d.fromId, over: d.from });
     }
@@ -195,7 +205,14 @@ export default function Bars({
       if (!disabled) onPick?.(d.from); // war nur ein Tipp
       return;
     }
-    if (disabled || d.over === d.from) return resetDrag();
+    if (disabled) return resetDrag();
+    if (d.over === d.from) {
+      // Nur kurz gewackelt und gleich wieder los: als Antippen zählen statt nichts zu tun
+      const tap = isTapAfterAll(d.maxDistance, event.timeStamp - d.startTime);
+      resetDrag();
+      if (tap) onPick?.(d.from);
+      return;
+    }
     dragRef.current = null;
     setDragView(null);
     // Tauschen. Das Gleiten ins neue Fach erledigt der FLIP oben (useLayoutEffect).

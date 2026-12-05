@@ -38,9 +38,11 @@ namespace RestAPI.Services
             if (difficulty.HasValue)
                 query = query.Where(r => r.Difficulty == difficulty.Value);
             // Sortieren erst im Speicher: SQLite kann TimeSpan (als TEXT gespeichert) nicht sortieren.
+            // Gleicher Name (Groß/klein und Leerzeichen egal): nur die schnellste Zeit zählt.
             var orderedRecords = query.ToList()
                 .OrderBy(r => r.Time)
-                .ThenBy(r => r.AchievedAt);
+                .ThenBy(r => r.AchievedAt)
+                .DistinctBy(r => r.Name.Trim().ToLowerInvariant());
             if (limit.HasValue)
                 return orderedRecords.Take(limit.Value).ToList();
             else

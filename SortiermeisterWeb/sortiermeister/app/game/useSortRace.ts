@@ -34,6 +34,12 @@ export function useSortRace({ algorithm, botStepMs }: { algorithm: AlgorithmId; 
   const roundRef = useRef(0);
   const phaseRef = useRef<Phase>("countdown");
   const timersRef = useRef<number[]>([]);
+  // Tempo als Ref: Ändert das Admin-Panel es während einer Runde, startet die Runde nicht neu,
+  // der nächste Bot-Schritt nimmt einfach das neue Tempo.
+  const stepMsRef = useRef(botStepMs);
+  useEffect(() => {
+    stepMsRef.current = botStepMs;
+  }, [botStepMs]);
 
   const changePhase = (next: Phase) => {
     phaseRef.current = next;
@@ -65,7 +71,7 @@ export function useSortRace({ algorithm, botStepMs }: { algorithm: AlgorithmId; 
       }
       setBotTiles(next.value.tiles);
       setBotComparing(next.value.comparing);
-      later(round, botStepMs, tick);
+      later(round, stepMsRef.current, tick);
     };
     tick();
   };
@@ -91,9 +97,9 @@ export function useSortRace({ algorithm, botStepMs }: { algorithm: AlgorithmId; 
       changePhase("playing");
       runBot(round, tiles);
     });
-    // runBot hängt nur von algorithm/botStepMs ab, die über die Abhängigkeiten unten abgedeckt sind.
+    // runBot hängt nur von algorithm ab (Tempo kommt aus stepMsRef).
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [algorithm, botStepMs]);
+  }, [algorithm]);
 
   /** Zwei Felder tauschen (per Antippen oder per Ziehen). */
   const swapTiles = (a: number, b: number) => {

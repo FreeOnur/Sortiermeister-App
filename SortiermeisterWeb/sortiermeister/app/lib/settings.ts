@@ -4,12 +4,39 @@
  *
  *  - botAlgorithms: welche Algorithmen der Bot haben darf, z. B. "bubble,quick"
  *  - dragDrop:      "on" / "off", ob man Balken im Spiel ziehen darf (aus = nur antippen)
+ *  - botSpeeds:     Bot-Tempo pro Stufe in ms, z. B. "easy:650,medium:400,hard:180,superhard:90"
  */
 import { ALGORITHM_IDS, DEFAULT_BOT_ALGORITHMS, parseAlgorithmId, type AlgorithmId } from "../game/algorithms";
+import { DIFFICULTIES, type DifficultyId } from "./difficulty";
 
 const API_URL = process.env.API_URL || "http://localhost:8080";
 const BOT_KEY = "botAlgorithms";
 const DRAG_KEY = "dragDrop";
+const SPEED_KEY = "botSpeeds";
+
+export type BotSpeeds = Record<DifficultyId, number>;
+
+/** Erlaubter Bereich fürs Bot-Tempo (ms pro Schritt) */
+export const BOT_SPEED_MIN = 30;
+export const BOT_SPEED_MAX = 3000;
+
+/** Standard-Tempo aus lib/difficulty.ts */
+export const DEFAULT_BOT_SPEEDS: BotSpeeds = Object.fromEntries(DIFFICULTIES.map((d) => [d.id, d.botStepMs])) as BotSpeeds;
+
+/** "easy:650,hard:180" → alle vier Stufen; Fehlendes, Kaputtes oder außerhalb 30–3000 ms → Standard. */
+export function parseBotSpeeds(value: string | null | undefined): BotSpeeds {
+  const speeds = { ...DEFAULT_BOT_SPEEDS };
+  for (const part of (value ?? "").split(",")) {
+    const [id, raw] = part.split(":").map((v) => v.trim());
+    const ms = Number(raw);
+    if (id in speeds && Number.isInteger(ms) && ms >= BOT_SPEED_MIN && ms <= BOT_SPEED_MAX) speeds[id as DifficultyId] = ms;
+  }
+  return speeds;
+}
+
+export function formatBotSpeeds(speeds: BotSpeeds): string {
+  return DIFFICULTIES.map((d) => `${d.id}:${speeds[d.id]}`).join(",");
+}
 
 /** Ziehen ist an, solange im Admin-Panel nichts anderes gespeichert ist. */
 export const DEFAULT_DRAG_DROP = true;
@@ -65,4 +92,13 @@ export async function getDragDrop(): Promise<boolean> {
 
 export async function saveDragDrop(on: boolean): Promise<void> {
   await writeSetting(DRAG_KEY, on ? "on" : "off");
+}
+
+/** Bot-Tempo pro Stufe. Bei Fehlern: Standard. */
+export async function getBotSpeeds(): Promise<BotSpeeds> {
+  return parseBotSpeeds(await readSetting(SPEED_KEY));
+}
+
+export async function saveBotSpeeds(speeds: BotSpeeds): Promise<void> {
+  await writeSetting(SPEED_KEY, formatBotSpeeds(parseBotSpeeds(formatBotSpeeds(speeds))));
 }

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { bubbleSort } from "../app/game/algorithms/bubbleSort";
 import { insertionSort } from "../app/game/algorithms/insertionSort";
-import { countInPlace, countInversions, createTiles, isFairStart, isSorted, minSwaps, swap, TILE_COUNT } from "../app/lib/numbers";
+import { countInPlace, countInversions, createTiles, isFairStart, isSorted, longestRun, MAX_VALUE, minSwaps, swap, TILE_COUNT } from "../app/lib/numbers";
 import { formatDuration, parseTimeSpan } from "../app/lib/time";
 import { DIFFICULTIES, difficultyFromApi, parseDifficultyId } from "../app/lib/difficulty";
 
@@ -33,13 +33,14 @@ describe("Sortieralgorithmen", () => {
 });
 
 describe("Zahlen", () => {
-  it("erzeugt 8 verschiedene Zahlen von 1 bis 50, nie schon sortiert", () => {
+  it("erzeugt 8 verschiedene Zahlen von 1 bis 99, nie schon sortiert", () => {
     for (let i = 0; i < 200; i++) {
       const t = createTiles();
       const values = t.map((x) => x.value);
       expect(new Set(values).size).toBe(TILE_COUNT);
       expect(Math.min(...values)).toBeGreaterThanOrEqual(1);
-      expect(Math.max(...values)).toBeLessThanOrEqual(50);
+      expect(Math.max(...values)).toBeLessThanOrEqual(MAX_VALUE);
+      expect(longestRun(t)).toBeLessThanOrEqual(4);
       expect(isSorted(t)).toBe(false);
     }
   });
@@ -55,7 +56,7 @@ describe("Zahlen", () => {
 
   it("ist wirklich zufällig: alle Werte kommen vor, keine Position bevorzugt, keine Wiederholung", () => {
     const N = 20000;
-    const counts = new Array(51).fill(0);
+    const counts = new Array(MAX_VALUE + 1).fill(0);
     const posSum = new Array(TILE_COUNT).fill(0);
     const seen = new Set<string>();
     for (let i = 0; i < N; i++) {
@@ -66,10 +67,10 @@ describe("Zahlen", () => {
         posSum[p] += x.value;
       });
     }
-    const expected = (N * TILE_COUNT) / 50;
-    for (let v = 1; v <= 50; v++) expect(Math.abs(counts[v] - expected) / expected).toBeLessThan(0.08);
-    // Mittelwert pro Position nahe 25,5; leichte Abweichung ist durch die Fairness-Regel gewollt
-    for (const sum of posSum) expect(Math.abs(sum / N - 25.5)).toBeLessThan(2.5);
+    const expected = (N * TILE_COUNT) / MAX_VALUE;
+    for (let v = 1; v <= MAX_VALUE; v++) expect(Math.abs(counts[v] - expected) / expected).toBeLessThan(0.08);
+    // Mittelwert pro Position nahe 50; leichte Abweichung ist durch die Fairness-Regel gewollt
+    for (const sum of posSum) expect(Math.abs(sum / N - (MAX_VALUE + 1) / 2)).toBeLessThan(5);
     expect(seen.size).toBeGreaterThan(N * 0.999);
   });
 

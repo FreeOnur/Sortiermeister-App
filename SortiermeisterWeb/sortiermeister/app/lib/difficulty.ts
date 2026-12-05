@@ -8,7 +8,7 @@
 export const DIFFICULTIES = [
   { id: "easy", api: "Easy", label: "Easy", botStepMs: 800, hint: "Zum Reinkommen" },
   { id: "medium", api: "Medium", label: "Medium", botStepMs: 400, hint: "Der Bot wird wach" },
-  { id: "hard", api: "Hard", label: "Hard", botStepMs: 150, hint: "Kaum Zeit zum Denken" },
+  { id: "hard", api: "Hard", label: "Hard", botStepMs: 120, hint: "Kaum Zeit zum Denken" },
   { id: "superhard", api: "SuperHard", label: "Super Hard", botStepMs: 90, hint: "Nur mit Plan" },
 ] as const;
 

@@ -75,7 +75,7 @@ Beim Klick auf „Spiel starten“ fragt ein Popup: **Dürfen wir beim Spielen F
 
 ## Zufallszahlen
 
-Jede Runde: 8 verschiedene Zahlen von 1 bis 50 (`app/lib/numbers.ts`). Damit die Bestenliste fair bleibt, gibt es keine fast sortierten oder fast umgekehrten Reihen: höchstens 2 Zahlen schon richtig, mindestens 4 Tausche nötig, 8 bis 20 vertauschte Paare. Geprüft mit 200.000 Runden: alle Werte gleich häufig, keine Position bevorzugt, keine Reihe doppelt (Tests in `tests/logic.test.ts`).
+Jede Runde: 8 verschiedene Zahlen von 1 bis 99 (`app/lib/numbers.ts`), gewürfelt vom Server mit kryptografischem Zufall (`crypto.getRandomValues`). Damit die Bestenliste fair bleibt, gibt es keine fast sortierten oder fast umgekehrten Reihen: höchstens 2 Zahlen schon richtig, mindestens 4 Tausche nötig, 7 bis 21 vertauschte Paare, höchstens 4 Zahlen schon aufsteigend nebeneinander. Geprüft mit 200.000 Runden: alle Werte gleich häufig, keine Position bevorzugt, keine Reihe doppelt (Tests in `tests/logic.test.ts`).
 
 ## Starten
 

@@ -2,14 +2,26 @@
 export type Tile = { id: number; value: number };
 
 export const TILE_COUNT = 8;
-export const MAX_VALUE = 50;
+export const MAX_VALUE = 99;
 
 /**
- * 8 verschiedene Zahlen von 1 bis 50 in zufälliger Reihenfolge, fair für die Bestenliste:
- * nie fast sortiert (zu leicht) und nie fast umgekehrt (zu schwer). Siehe isFairStart.
- * Geprüft mit 200.000 Runden: alle Werte gleich häufig, keine Position bevorzugt, keine Wiederholungen.
+ * Zufallszahl 0 ≤ x < 1 aus dem kryptografischen Zufall (Browser und Node).
+ * Gleichmäßiger und unvorhersehbarer als Math.random.
  */
-export function createTiles(count = TILE_COUNT, max = MAX_VALUE, random = Math.random): Tile[] {
+export function secureRandom(): number {
+  const c = globalThis.crypto;
+  if (!c?.getRandomValues) return Math.random();
+  const buf = new Uint32Array(1);
+  c.getRandomValues(buf);
+  return buf[0] / 2 ** 32;
+}
+
+/**
+ * 8 verschiedene Zahlen von 1 bis 99 in zufälliger Reihenfolge, fair für die Bestenliste:
+ * nie fast sortiert (zu leicht) und nie fast umgekehrt (zu schwer). Siehe isFairStart.
+ * Geprüft mit vielen tausend Runden: alle Werte gleich häufig, keine Position bevorzugt, keine Wiederholungen.
+ */
+export function createTiles(count = TILE_COUNT, max = MAX_VALUE, random = secureRandom): Tile[] {
   for (let attempt = 0; ; attempt++) {
     const values = new Set<number>();
     while (values.size < count) values.add(Math.floor(random() * max) + 1);
@@ -41,13 +53,27 @@ export function minSwaps(tiles: readonly Tile[]): number {
   return tiles.length - cycles;
 }
 
+/** Längstes Stück, das schon aufsteigend nebeneinander steht (z. B. 3, 8, 15, 40 = 4) */
+export function longestRun(tiles: readonly Tile[]): number {
+  let best = tiles.length ? 1 : 0;
+  let run = 1;
+  for (let i = 1; i < tiles.length; i++) {
+    run = tiles[i - 1].value < tiles[i].value ? run + 1 : 1;
+    best = Math.max(best, run);
+  }
+  return best;
+}
+
 /**
  * Fairer Start: höchstens 2 Zahlen schon am richtigen Platz, mindestens 4 Tausche nötig,
- * und 8 bis 20 falsch herum stehende Paare (der Bot braucht so immer ähnlich lange).
+ * 7 bis 21 falsch herum stehende Paare (der Bot braucht so ähnlich lange) und
+ * kein langes schon sortiertes Stück (höchstens 4 aufsteigend nebeneinander, sieht sonst "halb fertig" aus).
  */
 export function isFairStart(tiles: readonly Tile[]): boolean {
   const inversions = countInversions(tiles);
-  return countInPlace(tiles) <= 2 && minSwaps(tiles) >= 4 && inversions >= 8 && inversions <= 20;
+  return (
+    countInPlace(tiles) <= 2 && minSwaps(tiles) >= 4 && inversions >= 7 && inversions <= 21 && longestRun(tiles) <= 4
+  );
 }
 
 export function isSorted(tiles: readonly Tile[]): boolean {

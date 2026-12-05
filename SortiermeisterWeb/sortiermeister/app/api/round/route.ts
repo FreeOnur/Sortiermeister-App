@@ -10,8 +10,8 @@ import { createRound } from "../../lib/roundToken";
 import { getBotAlgorithms, getBotSpeeds } from "../../lib/settings";
 import { parseAlgorithmId } from "../../game/algorithms";
 
-/** Eine Runde dauert mit Countdown mindestens ein paar Sekunden: 30 pro Minute reichen locker */
-const tooMany = createRateLimit(30);
+/** Eine echte Runde dauert mit Countdown mindestens ~6 s: 12 pro Minute reichen, Rosinenpicken wird teuer */
+const tooMany = createRateLimit(12);
 
 export async function POST(req: NextRequest) {
   if (tooMany(req)) return NextResponse.json({ error: "Zu viele Runden, kurz warten" }, { status: 429 });

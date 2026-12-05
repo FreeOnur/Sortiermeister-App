@@ -12,7 +12,11 @@
  *  3. Die Zeit misst der Server selbst (Startzeit im Ticket bis jetzt). Der Browser kann sich
  *     höchstens um die Netzwerk-Verzögerung schneller machen (siehe LATENCY_ALLOWANCE_MS).
  *  4. Jedes Ticket gilt nur einmal und nur 30 Minuten.
- *  5. Pro Tausch braucht ein Mensch Zeit (zwei Mal tippen): unter MS_PER_SWAP pro Tausch = abgelehnt.
+ *  5. Pro Tausch braucht ein Mensch Zeit (zwei Mal tippen): unter MIN_REACTION_MS + MS_PER_SWAP pro Tausch = abgelehnt.
+ *     Zu jedem Tausch schickt der Browser mit, wann er passiert ist (ms seit Start). Zu dicht
+ *     hintereinander oder unpassend zur Gesamtzeit = abgelehnt.
+ *     (Ganz verhindern lässt sich ein Skript, das menschlich langsam "tippt", nie. Es kommt aber
+ *     nicht mehr an die Spitze, weil echte schnelle Spieler genauso schnell sind.)
  *  6. Algorithmus und Bot-Tempo stehen auch im Ticket: Der Server rechnet aus, wann der Bot fertig war.
  *     Wer langsamer war als der Bot, hat verloren und kommt nicht in die Bestenliste.
  */
@@ -27,9 +31,13 @@ export const COUNTDOWN_MS = 3000;
 /** So viel schneller als die Server-Messung darf die Zeit vom Browser sein (Hin- und Rückweg im Netz) */
 export const LATENCY_ALLOWANCE_MS = 400;
 /** Mindestens so lange braucht ein Mensch zum Hinschauen ... */
-export const MIN_REACTION_MS = 500;
+export const MIN_REACTION_MS = 800;
 /** ... und so lange pro Tausch (zwei Balken antippen oder einen ziehen) */
-export const MS_PER_SWAP = 250;
+export const MS_PER_SWAP = 350;
+/** Erster Tausch frühestens nach ... */
+export const MIN_FIRST_SWAP_MS = 300;
+/** ... und zwei Tausche nie dichter als ... (zweimal tippen dauert) */
+export const MIN_SWAP_GAP_MS = 150;
 export const ROUND_MAX_AGE_MS = 30 * 60 * 1000;
 export const MAX_SWAPS = 200;
 /** Browser-Timer laufen etwas langsamer als gerechnet: so viel Spielraum beim Vergleich mit dem Bot */
@@ -99,7 +107,7 @@ export type CheckResult = { ok: true; timeMs: number } | { ok: false; reason: st
  * Sieg prüfen: Züge nachspielen, Zeit vom Server messen.
  * clientTimeMs = was die Stoppuhr im Browser gezeigt hat (meist ein paar ms genauer als der Server).
  */
-export function checkWin(p: Payload, swaps: unknown, clientTimeMs: unknown, now = Date.now()): CheckResult {
+export function checkWin(p: Payload, swaps: unknown, clientTimeMs: unknown, now = Date.now(), at?: unknown): CheckResult {
   if (!Array.isArray(swaps) || swaps.length === 0 || swaps.length > MAX_SWAPS) return { ok: false, reason: "Ungültige Züge" };
   let tiles: Tile[] = p.tiles.map((value, id) => ({ id, value }));
   for (const s of swaps) {
@@ -115,6 +123,16 @@ export function checkWin(p: Payload, swaps: unknown, clientTimeMs: unknown, now 
   // Nie schneller als Server-Messung minus Netzwerk, nie langsamer als die Server-Messung
   const timeMs = Math.round(Math.min(serverMs, Math.max(client, serverMs - LATENCY_ALLOWANCE_MS)));
   if (timeMs < MIN_REACTION_MS + swaps.length * MS_PER_SWAP) return { ok: false, reason: "Zu schnell für einen Menschen" };
+  // Zeitpunkte der Tausche: aufsteigend, nicht zu dicht, passend zur Gesamtzeit
+  if (!Array.isArray(at) || at.length !== swaps.length) return { ok: false, reason: "Ungültige Züge" };
+  let last = 0;
+  for (let k = 0; k < at.length; k++) {
+    const t = at[k];
+    if (typeof t !== "number" || !Number.isFinite(t)) return { ok: false, reason: "Ungültige Züge" };
+    if (k === 0 ? t < MIN_FIRST_SWAP_MS : t - last < MIN_SWAP_GAP_MS) return { ok: false, reason: "Zu schnell für einen Menschen" };
+    last = t;
+  }
+  if (last > timeMs + 100 || last < timeMs - 2000) return { ok: false, reason: "Zeiten passen nicht zusammen" };
   const bot = botFinishMs(p.a, p.tiles.map((value, id) => ({ id, value })), p.s);
   if (timeMs > bot + BOT_TOLERANCE_MS) return { ok: false, reason: "Der Bot war schneller" };
   return { ok: true, timeMs };

@@ -44,13 +44,13 @@ export default function GameView({ dragDrop: initialDragDrop, botSpeeds }: { dra
 }
 
 /** Aktuelle Einstellungen vom Server holen. Bei Fehlern bleibt es, wie es war (null). */
-async function fetchSettings(): Promise<{ dragDrop: boolean; botSpeeds: BotSpeeds } | null> {
+async function fetchSettings(): Promise<{ dragDrop: boolean; botSpeeds: BotSpeeds; build?: string } | null> {
   try {
     const res = await fetch("/api/settings", { cache: "no-store" });
     if (!res.ok) return null;
-    const data = (await res.json()) as { dragDrop?: unknown; botSpeeds?: unknown };
+    const data = (await res.json()) as { dragDrop?: unknown; botSpeeds?: unknown; build?: unknown };
     if (typeof data.dragDrop !== "boolean" || typeof data.botSpeeds !== "object" || !data.botSpeeds) return null;
-    return { dragDrop: data.dragDrop, botSpeeds: data.botSpeeds as BotSpeeds };
+    return { dragDrop: data.dragDrop, botSpeeds: data.botSpeeds as BotSpeeds, build: typeof data.build === "string" ? data.build : undefined };
   } catch {
     return null;
   }
@@ -85,13 +85,13 @@ function Race({
     let cancelled = false;
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setSaveState("saving");
-    const { token, swaps } = proof();
+    const { token, swaps, at } = proof();
     if (!token) {
       // Runde ohne Server-Ticket (Server war beim Start nicht erreichbar): kann nicht eingetragen werden
       setSaveState("error");
       return;
     }
-    sendWinnerRecord({ name: session.playerName, timeMs, token, swaps })
+    sendWinnerRecord({ name: session.playerName, timeMs, token, swaps, at })
       .then(() => !cancelled && setSaveState("saved"))
       .catch(() => !cancelled && setSaveState("error"));
     return () => {
@@ -105,6 +105,11 @@ function Race({
     // Während des Countdowns (3 s) die Admin-Einstellungen auffrischen
     fetchSettings().then((settings) => {
       if (!settings) return;
+      // Server hat eine neuere Version: Seite neu laden, sonst passen Spiel und Prüfung nicht zusammen
+      if (settings.build && process.env.SM_BUILD && settings.build !== process.env.SM_BUILD) {
+        window.location.reload();
+        return;
+      }
       setDragDrop(settings.dragDrop);
       setSpeeds(settings.botSpeeds);
     });

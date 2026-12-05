@@ -6,5 +6,5 @@ export const dynamic = "force-dynamic";
 
 export async function GET() {
   const [botAlgorithms, dragDrop, botSpeeds] = await Promise.all([getBotAlgorithms(), getDragDrop(), getBotSpeeds()]);
-  return NextResponse.json({ botAlgorithms, dragDrop, botSpeeds }, { headers: { "Cache-Control": "no-store" } });
+  return NextResponse.json({ botAlgorithms, dragDrop, botSpeeds, build: process.env.SM_BUILD }, { headers: { "Cache-Control": "no-store" } });
 }

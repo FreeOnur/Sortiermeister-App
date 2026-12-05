@@ -299,7 +299,7 @@ export default function Bars({
 
         const bar = (
           <motion.div
-            className={`flex w-full items-end justify-center rounded-tile pb-2 font-mono text-base font-semibold tabular sm:text-lg ${look} ${
+            className={`flex w-full items-end justify-center rounded-tile pb-2 font-mono will-change-transform text-base font-semibold tabular sm:text-lg ${look} ${
               dragging
                 ? "shadow-[0_14px_24px_-8px_rgb(35_67_196/0.45)]"
                 : isSelected
@@ -308,8 +308,10 @@ export default function Bars({
             } ${isTarget ? "outline-2 outline-dashed outline-offset-3 outline-ink outline" : ""}`}
             // x: seitliche Verschiebung beim Ziehen (MotionValue, folgt dem Finger ohne Neuzeichnen)
             style={{ height, x: offsetFor(tile.id) }}
-            animate={{ y: isSelected ? -14 : 0, scale: dragging ? 1.06 : 1 }}
-            transition={LIFT_SPRING}
+            // Neue Runde: Balken wachsen nacheinander weich von unten herein
+            initial={reduceMotion ? false : { opacity: 0, y: 24 }}
+            animate={{ opacity: 1, y: isSelected ? -14 : 0, scale: dragging ? 1.06 : 1 }}
+            transition={{ ...LIFT_SPRING, opacity: { duration: 0.25, delay: index * 0.03 }, y: { ...LIFT_SPRING, delay: 0 } }}
           >
             {tile.value}
           </motion.div>

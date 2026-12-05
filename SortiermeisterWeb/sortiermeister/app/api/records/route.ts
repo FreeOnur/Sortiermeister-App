@@ -52,7 +52,7 @@ export async function POST(req: NextRequest) {
   } catch {
     return bad("Ungültige Daten");
   }
-  const { name, time, token, swaps } = (body ?? {}) as Record<string, unknown>;
+  const { name, time, token, swaps, at } = (body ?? {}) as Record<string, unknown>;
 
   // Name: Text, 1 bis 24 Zeichen, keine Steuerzeichen
   const clean = cleanName(name);
@@ -64,7 +64,17 @@ export async function POST(req: NextRequest) {
   // Ticket der Runde: echt, nicht abgelaufen, nur einmal benutzbar. Stufe kommt aus dem Ticket.
   const round = readRound(token);
   if (!round) return bad("Ungültige oder abgelaufene Runde", 403);
-  const result = checkWin(round, swaps, time);
+  const result = checkWin(round, swaps, time, Date.now(), at);
+  // Protokoll für "docker logs" (ohne IP): wer, welche Stufe, wie schnell, wie viele Züge, angenommen?
+  console.log(
+    JSON.stringify({
+      bestenliste: result.ok ? "ok" : result.reason,
+      name: clean,
+      stufe: round.d,
+      ms: result.ok ? result.timeMs : time,
+      zuege: Array.isArray(swaps) ? swaps.length : null,
+    }),
+  );
   if (!result.ok) return bad(result.reason, 403);
   if (!consumeRound(round)) return bad("Diese Runde ist schon eingetragen", 409);
   const difficulty = round.d;

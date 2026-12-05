@@ -8,6 +8,9 @@ const nextConfig: NextConfig = {
   outputFileTracingRoot: __dirname,
   turbopack: { root: __dirname },
   poweredByHeader: false,
+  // Kennung dieses Builds, landet in Server UND Browser. Unterscheiden sie sich, läuft im Browser
+  // noch eine alte Version (Tablet nicht neu geladen): GameView lädt dann bei "Nochmal spielen" neu.
+  env: { SM_BUILD: String(Date.now()) },
   // Alte Adresse der Zustimmungsliste
   async redirects() {
     return [{ source: "/zustimmungen", destination: "/admin", permanent: false }];

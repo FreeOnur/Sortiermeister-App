@@ -71,6 +71,9 @@ export function useSortRace({
   /** Ticket vom Server und alle Tausch-Züge dieser Runde (für den Eintrag in die Bestenliste) */
   const tokenRef = useRef<string | null>(null);
   const swapsRef = useRef<[number, number][]>([]);
+  /** Zeitpunkt jedes Tauschs (ms seit Start) und der Start selbst */
+  const swapTimesRef = useRef<number[]>([]);
+  const playStartRef = useRef(0);
   // Tempo als Ref: Ändert das Admin-Panel es während einer Runde, startet die Runde nicht neu,
   // der nächste Bot-Schritt nimmt einfach das neue Tempo.
   const stepMsRef = useRef(botStepMs);
@@ -120,6 +123,7 @@ export function useSortRace({
     const round = ++roundRef.current;
     tokenRef.current = null;
     swapsRef.current = [];
+    swapTimesRef.current = [];
     setPlayerTiles([]);
     setBotTiles([]);
     setBotComparing(null);
@@ -141,7 +145,8 @@ export function useSortRace({
       // Countdown ab jetzt: der Server hat seine Uhr gerade eben gestartet
       for (let i = 1; i < COUNTDOWN_FROM; i++) later(round, i * 1000, () => setCountdown(COUNTDOWN_FROM - i));
       later(round, COUNTDOWN_FROM * 1000, () => {
-        setStartedAt(performance.now());
+        playStartRef.current = performance.now();
+        setStartedAt(playStartRef.current);
         changePhase("playing");
         runBot(round, tiles);
       });
@@ -155,6 +160,7 @@ export function useSortRace({
     if (phaseRef.current !== "playing" || a === b) return;
     const next = swap(playerTiles, a, b);
     swapsRef.current.push([a, b]);
+    swapTimesRef.current.push(Math.round(performance.now() - playStartRef.current));
     setPlayerTiles(next);
     setSelected(null);
     setMoves((m) => m + 1);
@@ -182,7 +188,10 @@ export function useSortRace({
   const timeMs = startedAt !== null && finishedAt !== null ? finishedAt - startedAt : null;
 
   /** Was der Server zum Prüfen braucht. token null = Runde ohne Server, kann nicht eingetragen werden. */
-  const proof = useCallback(() => ({ token: tokenRef.current, swaps: [...swapsRef.current] }), []);
+  const proof = useCallback(
+    () => ({ token: tokenRef.current, swaps: [...swapsRef.current], at: [...swapTimesRef.current] }),
+    [],
+  );
 
   return {
     phase, countdown, playerTiles, botTiles, botComparing, selected, moves,

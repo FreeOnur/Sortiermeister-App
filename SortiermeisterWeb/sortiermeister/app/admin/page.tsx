@@ -225,7 +225,13 @@ async function Records({ status }: { status?: string }) {
               {rows.map((r) => (
                 <tr key={r.id} className="border-b border-grid last:border-b-0">
                   <td className="py-2 pr-3 text-lg leading-tight [overflow-wrap:anywhere]">{r.name}</td>
-                  <td className="py-2 pr-3 font-mono tabular">{formatDuration(parseTimeSpan(r.time))}</td>
+                  <td className="py-2 pr-3 font-mono tabular">
+                    {formatDuration(parseTimeSpan(r.time))}
+                    {/* Unter 3 s ist sehr schnell: lieber einmal nachfragen, ob das echt war */}
+                    {parseTimeSpan(r.time) < 3000 && (
+                      <span className="ml-2 rounded-full bg-redpen/10 px-2 py-0.5 font-sans text-xs font-semibold text-redpen">prüfen</span>
+                    )}
+                  </td>
                   <td className="py-2 pr-3 text-sm text-pencil">{r.difficulty ?? "–"}</td>
                   <td className="py-2 text-right">
                     <div className="flex justify-end gap-2">

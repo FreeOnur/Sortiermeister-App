@@ -20,6 +20,9 @@ function solve(tiles: Tile[]): [number, number][] {
   return swaps;
 }
 
+/** Menschlich verteilte Zeitpunkte: Tausche gleichmäßig bis kurz vor dem Ende */
+const human = (swaps: unknown[], timeMs: number) => swaps.map((_, k) => Math.round((timeMs * (k + 1)) / (swaps.length + 0.2)));
+
 describe("Fälschungssichere Runden", () => {
   const start = 1_000_000;
 
@@ -29,17 +32,17 @@ describe("Fälschungssichere Runden", () => {
     expect(round).not.toBeNull();
     const swaps = solve(tiles);
     const end = start + COUNTDOWN_MS + 8000; // 8 s gespielt
-    const ok = checkWin(round, swaps, 7900, end);
+    const ok = checkWin(round, swaps, 7900, end, human(swaps, 7900));
     expect(ok).toEqual({ ok: true, timeMs: 7900 }); // Browser etwas genauer: passt
     // Browser behauptet 1 s: Server misst 8 s → höchstens 400 ms Abzug
-    expect(checkWin(round, swaps, 1000, end)).toEqual({ ok: true, timeMs: 7600 });
+    expect(checkWin(round, swaps, 1000, end, human(swaps, 7600))).toEqual({ ok: true, timeMs: 7600 });
   });
 
   it("die 1-Sekunden-Fälschung klappt nicht mehr", () => {
     const { token, tiles } = createRound("Easy", "bubble", 3000, start);
     const round = readRound(token, start)!;
     // Sofort nach dem Countdown abgeschickt, wie ein Skript es tun würde
-    const r = checkWin(round, solve(tiles), 1000, start + COUNTDOWN_MS + 1000);
+    const r = checkWin(round, solve(tiles), 1000, start + COUNTDOWN_MS + 1000, human(solve(tiles), 1000));
     expect(r.ok).toBe(false);
   });
 
@@ -49,8 +52,8 @@ describe("Fälschungssichere Runden", () => {
     const end = start + COUNTDOWN_MS + 20000;
     expect(checkWin(round, [[0, 1]], 20000, end).ok).toBe(isSorted(swap(tiles, 0, 1)));
     expect(checkWin(round, [[0, 99]], 20000, end).ok).toBe(false);
-    expect(checkWin(round, "quatsch", 20000, end).ok).toBe(false);
-    expect(checkWin(round, [], 20000, end).ok).toBe(false);
+    expect(checkWin(round, "quatsch", 20000, end, []).ok).toBe(false);
+    expect(checkWin(round, [], 20000, end, []).ok).toBe(false);
 
     const [data, mac] = token.split(".");
     const changed = Buffer.from(JSON.stringify({ ...JSON.parse(Buffer.from(data, "base64url").toString()), t: start + 60000 })).toString("base64url");
@@ -85,10 +88,34 @@ describe("Wer langsamer als der Bot war, kommt nicht rein", () => {
     const swaps = solve(tiles);
     const bot = botFinishMs("bubble", tiles, 150);
     const late = bot + 2000;
-    expect(checkWin(round, swaps, late, start + COUNTDOWN_MS + late)).toEqual({ ok: false, reason: "Der Bot war schneller" });
+    expect(checkWin(round, swaps, late, start + COUNTDOWN_MS + late, human(swaps, late))).toEqual({ ok: false, reason: "Der Bot war schneller" });
     const early = Math.max(bot - 100, 0);
-    const r = checkWin(round, swaps, early, start + COUNTDOWN_MS + early);
+    const r = checkWin(round, swaps, early, start + COUNTDOWN_MS + early, human(swaps, early));
     // Schneller als der Bot: nur abgelehnt, wenn es für einen Menschen zu schnell war
     expect(r.ok || (r as { reason: string }).reason === "Zu schnell für einen Menschen").toBe(true);
+  });
+});
+
+describe("Skript-Angriffe", () => {
+  const start = 3_000_000;
+
+  it("leichteste Runde aussuchen und genau die Mindestzeit abwarten bringt keinen Spitzenplatz", () => {
+    const { token, tiles } = createRound("Easy", "bubble", 3000, start);
+    const round = readRound(token, start)!;
+    const swaps = solve(tiles);
+    // Unter 2 Sekunden geht nie, egal wie wenige Tausche
+    const r = checkWin(round, swaps, 1800, start + COUNTDOWN_MS + 1800, human(swaps, 1800));
+    expect(r.ok).toBe(false);
+  });
+
+  it("Tausche zu dicht hintereinander oder ohne Zeitpunkte = abgelehnt", () => {
+    const { token, tiles } = createRound("Easy", "bubble", 3000, start);
+    const round = readRound(token, start)!;
+    const swaps = solve(tiles);
+    const end = start + COUNTDOWN_MS + 6000;
+    expect(checkWin(round, swaps, 6000, end).ok).toBe(false); // keine Zeitpunkte
+    const burst = swaps.map((_, k) => 5000 + k * 20); // alles auf einmal am Ende
+    expect(checkWin(round, swaps, 6000, end, burst).ok).toBe(false);
+    expect(checkWin(round, swaps, 6000, end, human(swaps, 6000)).ok).toBe(true);
   });
 });

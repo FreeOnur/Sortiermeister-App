@@ -21,10 +21,12 @@ export async function sendWinnerRecord(data: {
   timeMs: number;
   token: string;
   swaps: [number, number][];
+  /** ms seit Start für jeden Tausch */
+  at: number[];
 }): Promise<WinnerRecord> {
   return fetchFromAPI<WinnerRecord>("/api/records", {
     method: "POST",
-    body: JSON.stringify({ name: data.name, time: Math.round(data.timeMs), token: data.token, swaps: data.swaps }),
+    body: JSON.stringify({ name: data.name, time: Math.round(data.timeMs), token: data.token, swaps: data.swaps, at: data.at }),
   });
 }
 

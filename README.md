@@ -23,12 +23,14 @@ Browser ──► Website (Next.js, Port 3000) ──► RestAPI (.NET 8, nur in
 ## Sicherheit
 
 - Von außen ist nur die Website erreichbar. Die RestAPI hat im Docker keinen offenen Port, ihr `DELETE` und alles andere ist von außen nicht aufrufbar.
-- `/api/records` lässt nur `GET` (Liste) und `POST` (neuer Rekord) durch und prüft jede Eingabe: Name 1 bis 24 Zeichen ohne Steuerzeichen, Zeit 0,3 s bis 1 h, Stufe aus der festen Liste. Max. 10 Einträge pro Minute und IP.
+- `/api/records` lässt nur `GET` (Liste) und `POST` (neuer Rekord) durch. Name 1 bis 24 Zeichen ohne Steuerzeichen, gesperrte Namen (Admin-Panel) werden abgelehnt. Max. 10 Einträge pro Minute und IP, 12 neue Runden pro Minute und IP. Die IP ist immer die echte der Verbindung (`start.cjs` überschreibt mitgeschickte `X-Forwarded-For`).
 - Die RestAPI prüft nochmal (Validator) und gibt bei Fehlern keine Interna heraus.
 - **SQL-Injection**: nicht möglich, Entity Framework übergibt alle Werte als Parameter. Getestet mit `x'); DROP TABLE W;--` als Name: wird als normaler Text gespeichert.
 - **XSS**: React gibt Namen immer als Text aus, `<img onerror=...>` erscheint nur als Text.
 - Container laufen ohne Root, ohne Zusatzrechte (`cap_drop: ALL`, `no-new-privileges`), die Website mit schreibgeschütztem Dateisystem.
-- Ehrlich: Die Zeit misst der Browser. Wer sich auskennt, kann eine erfundene Zeit schicken. Für eine Klassen-Bestenliste ist das okay.
+- **Schummeln** (`app/lib/roundToken.ts`): Der Server würfelt jede Runde und gibt ein unterschriebenes Ticket (Zahlen, Stufe, Algorithmus, Bot-Tempo, Startzeit). Beim Sieg spielt er alle Züge nach, misst die Zeit selbst (Browser darf höchstens 0,4 s genauer sein), prüft, dass der Bot nicht schneller war, und verlangt menschliches Tempo: mind. 0,8 s + 0,35 s pro Tausch, erster Tausch ab 0,3 s, zwei Tausche mind. 0,15 s auseinander. Jedes Ticket gilt einmal.
+- Ehrlich: Ein Skript, das so langsam „tippt“ wie ein sehr schneller Mensch, lässt sich nicht erkennen (schafft ca. 2,2 s). Darum markiert das Admin-Panel Zeiten unter 3 s mit „prüfen“, dort kann man löschen oder sperren. Jeder Eintragsversuch steht ohne IP im Log: `docker compose -f docker-compose.production.yml -p sortiermeister logs web | grep bestenliste`.
+- Nach einem Update lädt sich ein Tablet mit alter Version bei „Nochmal spielen“ selbst neu (Build-Kennung in `/api/settings`).
 
 ## Auf einem Server laufen lassen
 

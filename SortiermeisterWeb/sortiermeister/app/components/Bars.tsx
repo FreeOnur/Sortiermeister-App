@@ -44,8 +44,11 @@ type BarsProps = {
   className?: string;
 };
 
-/** Feder für Platztausch und Vorschau */
-const SWAP_SPRING = { type: "spring", stiffness: 420, damping: 34 } as const;
+/** Feder für Vorschau beim Ziehen und Zurückgleiten: kritisch gedämpft, schießt nie übers Ziel */
+const SWAP_SPRING = { type: "spring", stiffness: 520, damping: 46 } as const;
+/** Platztausch: feste Dauer, sanft auslaufend, ohne Nachschwingen */
+const SWAP_EASE = [0.22, 0.9, 0.3, 1] as const;
+const SWAP_SECONDS = 0.32;
 const LIFT_SPRING = { type: "spring", stiffness: 500, damping: 30 } as const;
 
 /** Läuft gerade ein Ziehen: alles, was nur die Handler brauchen (kein Neuzeichnen nötig) */
@@ -93,6 +96,14 @@ export default function Bars({
     if (!mv) offsets.set(id, (mv = motionValue(0)));
     return mv;
   };
+  // Beim Tauschen: kleiner Hüpfer nach oben (hop) und Ebene (z), damit Balken sauber
+  // übereinander statt ineinander laufen
+  const [lifts] = useState(() => new Map<number, { hop: MotionValue<number>; z: MotionValue<number> }>());
+  const liftFor = (id: number) => {
+    let l = lifts.get(id);
+    if (!l) lifts.set(id, (l = { hop: motionValue(0), z: motionValue(2) })); // 2 = normale Ebene
+    return l;
+  };
   // Nur das, was man sieht: welcher Balken hängt am Finger, über welchem Platz ist er
   const [dragView, setDragView] = useState<{ fromId: number; over: number } | null>(null);
   const view = disabled ? null : dragView; // Runde vorbei: laufendes Ziehen zählt nicht mehr
@@ -128,23 +139,27 @@ export default function Bars({
       const el = li as HTMLElement;
       return el.offsetLeft + el.offsetWidth / 2;
     });
+    // Bot: fertig, bevor der nächste Schritt kommt
+    const duration = swapMs ? Math.min(swapMs * 0.8, 260) / 1000 : SWAP_SECONDS;
     ids.forEach((id, index) => {
       const old = before.indexOf(id);
       if (old === -1 || old === index) return;
-      let mv = offsets.get(id);
-      if (!mv) offsets.set(id, (mv = motionValue(0)));
-      // jump statt set: kein Schwung aus dem Sprung mitnehmen (sonst schießt die Feder übers Ziel)
+      const mv = offsetFor(id);
+      // jump statt set: kein Schwung aus dem Sprung mitnehmen
       if (reduceMotion) return mv.jump(0);
-      mv.jump(mv.get() + centers[old] - centers[index]);
-      animate(
-        mv,
-        0,
-        swapMs
-          ? // Bot: fertig, bevor der nächste Schritt kommt, sanft auslaufend
-            { type: "tween", ease: [0.22, 0.9, 0.3, 1], duration: Math.min(swapMs * 0.8, 260) / 1000 }
-          : { ...SWAP_SPRING, velocity: 0 },
-      );
+      const delta = centers[old] - centers[index];
+      mv.jump(mv.get() + delta);
+      animate(mv, 0, { type: "tween", ease: SWAP_EASE, duration });
+      if (Math.abs(delta) < 4) return; // nach dem Ziehen schon fast am Platz: kein Hüpfer
+      // Wer nach links wandert, hüpft und läuft OBEN drüber; der andere läuft unten HINTER den anderen durch
+      const { hop, z } = liftFor(id);
+      const overTop = delta > 0;
+      z.set(overTop ? 6 : 1); // 1 = unter den ruhenden Balken (2), nie unter den Hintergrund
+      if (overTop) animate(hop, [0, swapMs ? -6 : -26, 0], { duration, ease: "easeInOut" });
+      window.setTimeout(() => z.set(2), duration * 1000 + 30);
     });
+    // offsetFor/liftFor nur Zugriff auf stabile Maps
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tiles, offsets, reduceMotion, swapMs]);
 
   /** Alles zurück an seinen Platz (abbrechen) */
@@ -318,9 +333,11 @@ export default function Bars({
         );
 
         return (
-          <li
+          <motion.li
             key={tile.id}
-            className={`flex h-full min-w-0 flex-1 items-end ${dragging ? "relative z-10" : ""}`}
+            className="relative flex h-full min-w-0 flex-1 items-end"
+            // Ziehen ganz oben, sonst die Ebene aus dem Tausch (siehe liftFor)
+            style={{ y: liftFor(tile.id).hop, zIndex: dragging ? 10 : isTarget ? 5 : liftFor(tile.id).z }}
           >
             {interactive ? (
               <button
@@ -348,7 +365,7 @@ export default function Bars({
             ) : (
               <div className="flex h-full w-full items-end">{bar}</div>
             )}
-          </li>
+          </motion.li>
         );
       })}
     </ol>

@@ -6,18 +6,19 @@
  *  - Löschen (DELETE) und alles andere der RestAPI ist von außen nicht erreichbar.
  *  - Jede Eingabe wird hier geprüft, bevor sie weitergeht (die RestAPI prüft nochmal).
  *  - Pro IP sind nur wenige Einträge pro Minute möglich (gegen Spam).
+ *  - Zeiten kann man nicht einfach erfinden: Jeder Eintrag braucht ein Ticket von POST /api/round,
+ *    die Züge werden nachgespielt und die Zeit misst der Server (lib/roundToken.ts).
  * SQL-Injection ist ohnehin ausgeschlossen: die RestAPI nutzt Entity Framework,
  * das alle Werte als Parameter übergibt, nie als zusammengebauten SQL-Text.
  */
 import { NextResponse, type NextRequest } from "next/server";
 import { DIFFICULTIES } from "../../lib/difficulty";
 import { cleanName, createRateLimit, NAME_MAX } from "../../lib/rateLimit";
+import { checkWin, consumeRound, readRound } from "../../lib/roundToken";
 
 const API_URL = process.env.API_URL || "http://localhost:8080";
 const API_NAMES: readonly string[] = DIFFICULTIES.map((d) => d.api);
 
-const TIME_MIN_MS = 300; // schneller kann kein Mensch 8 Zahlen sortieren
-const TIME_MAX_MS = 60 * 60 * 1000;
 
 /** Max. 10 Einträge pro Minute und IP */
 const tooManyPosts = createRateLimit(10);
@@ -50,15 +51,19 @@ export async function POST(req: NextRequest) {
   } catch {
     return bad("Ungültige Daten");
   }
-  const { name, time, difficulty } = (body ?? {}) as Record<string, unknown>;
+  const { name, time, token, swaps } = (body ?? {}) as Record<string, unknown>;
 
   // Name: Text, 1 bis 24 Zeichen, keine Steuerzeichen
   const clean = cleanName(name);
   if (!clean) return bad(`Name muss 1 bis ${NAME_MAX} Zeichen haben`);
-  if (typeof time !== "number" || !Number.isInteger(time) || time < TIME_MIN_MS || time > TIME_MAX_MS) {
-    return bad("Ungültige Zeit");
-  }
-  if (typeof difficulty !== "string" || !API_NAMES.includes(difficulty)) return bad("Unbekannte Schwierigkeit");
+
+  // Ticket der Runde: echt, nicht abgelaufen, nur einmal benutzbar. Stufe kommt aus dem Ticket.
+  const round = readRound(token);
+  if (!round) return bad("Ungültige oder abgelaufene Runde", 403);
+  const result = checkWin(round, swaps, time);
+  if (!result.ok) return bad(result.reason, 403);
+  if (!consumeRound(round)) return bad("Diese Runde ist schon eingetragen", 409);
+  const difficulty = round.d;
 
   try {
     const res = await fetch(`${API_URL}/api/WinnerRecord`, {
@@ -67,7 +72,7 @@ export async function POST(req: NextRequest) {
       // Nur die geprüften Felder weitergeben, nichts anderes aus der Anfrage
       body: JSON.stringify({
         name: clean,
-        time,
+        time: result.timeMs,
         difficulty,
         achievedAt: new Date().toISOString().split("T")[0],
       }),

@@ -53,6 +53,8 @@ COPY --from=builder /app/public ./public
 # https://nextjs.org/docs/advanced-features/output-file-tracing
 COPY --from=builder --chown=nextjs:nodejs /app/.next/standalone ./
 COPY --from=builder --chown=nextjs:nodejs /app/.next/static ./.next/static
+# Ersetzt gefälschte X-Forwarded-For-Header durch die echte IP (siehe start.cjs)
+COPY --chown=nextjs:nodejs start.cjs ./start.cjs
 
 USER nextjs
 
@@ -63,4 +65,4 @@ ENV HOSTNAME="0.0.0.0"
 
 # server.js is created by next build from the standalone output
 # https://nextjs.org/docs/pages/api-reference/config/next-config-js/output
-CMD ["node", "server.js"]
+CMD ["node", "start.cjs"]

@@ -3,6 +3,7 @@
  *  - Einstellungen: welche Algorithmen der Bot haben darf (Standard: nur Bubble Sort).
  *  - Bedienung: ob man im Spiel Balken ziehen darf (Drag & Drop) oder nur antippen.
  *  - Bot-Tempo: wie schnell der Bot pro Stufe ist.
+ *  - Bestenliste: falsche oder unpassende Einträge löschen.
  *  - Foto-Zustimmungen: wer Ja oder Nein gesagt hat (nur lesen). Pro Name zählt die neueste.
  */
 import type { Metadata } from "next";
@@ -18,6 +19,7 @@ import {
 } from "../lib/adminAuth";
 import { BOT_SPEED_MAX, BOT_SPEED_MIN, DEFAULT_BOT_SPEEDS, getBotAlgorithms, getBotSpeeds, getDragDrop } from "../lib/settings";
 import { DIFFICULTIES } from "../lib/difficulty";
+import { formatDuration, parseTimeSpan } from "../lib/time";
 import { ALGORITHM_IDS, ALGORITHMS } from "../game/algorithms";
 
 export const metadata: Metadata = { title: "Admin", robots: { index: false, follow: false } };
@@ -26,9 +28,9 @@ export const dynamic = "force-dynamic";
 export default async function AdminPage({
   searchParams,
 }: {
-  searchParams: Promise<{ fehler?: string; einstellungen?: string; bedienung?: string; tempo?: string }>;
+  searchParams: Promise<{ fehler?: string; einstellungen?: string; bedienung?: string; tempo?: string; bestenliste?: string }>;
 }) {
-  const { fehler, einstellungen, bedienung, tempo } = await searchParams;
+  const { fehler, einstellungen, bedienung, tempo, bestenliste } = await searchParams;
   const loggedIn = verifyToken((await cookies()).get(ADMIN_COOKIE)?.value);
 
   return (
@@ -50,6 +52,7 @@ export default async function AdminPage({
           <Settings status={einstellungen} />
           <Controls status={bedienung} />
           <Speeds status={tempo} />
+          <Records status={bestenliste} />
           <ConsentList />
         </>
       ) : (
@@ -187,6 +190,55 @@ async function Speeds({ status }: { status?: string }) {
         {status === "fehler" && <span className="text-redpen">Speichern hat nicht geklappt.</span>}
       </div>
     </form>
+  );
+}
+
+type RecordRow = { id: number; name: string; time: string; difficulty: string | null; achievedAt: string };
+
+async function Records({ status }: { status?: string }) {
+  let rows: RecordRow[];
+  try {
+    const res = await fetch(`${process.env.API_URL || "http://localhost:8080"}/api/WinnerRecord?limit=50`, { cache: "no-store" });
+    if (!res.ok) throw new Error();
+    rows = (await res.json()) as RecordRow[];
+  } catch {
+    return <Card>Die Bestenliste ist gerade nicht erreichbar. Läuft die RestAPI?</Card>;
+  }
+  return (
+    <section id="bestenliste" className="flex flex-col gap-4 rounded-tile bg-card p-6 shadow-sheet ring-1 ring-graphite/5">
+      <h2 className="text-2xl font-extrabold tracking-tight">Bestenliste</h2>
+      <p className="text-pencil">
+        Die schnellsten 50 (pro Name nur die beste Zeit). Gefälschte oder unpassende Einträge hier löschen. Danach erscheint die
+        nächstbeste Zeit dieses Namens, falls es eine gibt.
+      </p>
+      {status === "geloescht" && <p className="font-semibold text-ink">Gelöscht.</p>}
+      {status === "fehler" && <p className="text-redpen">Löschen hat nicht geklappt.</p>}
+      {rows.length === 0 ? (
+        <p className="text-pencil">Noch keine Einträge.</p>
+      ) : (
+        <div className="overflow-x-auto">
+          <table className="w-full border-collapse text-left">
+            <tbody>
+              {rows.map((r) => (
+                <tr key={r.id} className="border-b border-grid last:border-b-0">
+                  <td className="py-2 pr-3 text-lg leading-tight [overflow-wrap:anywhere]">{r.name}</td>
+                  <td className="py-2 pr-3 font-mono tabular">{formatDuration(parseTimeSpan(r.time))}</td>
+                  <td className="py-2 pr-3 text-sm text-pencil">{r.difficulty ?? "–"}</td>
+                  <td className="py-2 text-right">
+                    <form action="/api/admin/records" method="post">
+                      <input type="hidden" name="id" value={r.id} />
+                      <button type="submit" className="h-10 rounded-tile px-4 font-semibold text-redpen ring-1 ring-redpen/30">
+                        Löschen
+                      </button>
+                    </form>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </section>
   );
 }
 

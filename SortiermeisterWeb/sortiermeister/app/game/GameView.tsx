@@ -70,9 +70,9 @@ function Race({
   const [speeds, setSpeeds] = useState(initialSpeeds);
   const difficulty = getDifficulty(session.difficulty);
   const botStepMs = speeds[session.difficulty] ?? difficulty.botStepMs;
-  const race = useSortRace({ algorithm: session.algorithm, botStepMs });
+  const race = useSortRace({ algorithm: session.algorithm, botStepMs, difficulty: difficulty.api });
   const [saveState, setSaveState] = useState<SaveState>("idle");
-  const { start, phase, timeMs } = race;
+  const { start, phase, timeMs, proof } = race;
 
   // Erste Runde direkt beim Öffnen starten
   useEffect(() => {
@@ -85,13 +85,19 @@ function Race({
     let cancelled = false;
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setSaveState("saving");
-    sendWinnerRecord({ name: session.playerName, timeMs, difficulty: difficulty.api })
+    const { token, swaps } = proof();
+    if (!token) {
+      // Runde ohne Server-Ticket (Server war beim Start nicht erreichbar): kann nicht eingetragen werden
+      setSaveState("error");
+      return;
+    }
+    sendWinnerRecord({ name: session.playerName, timeMs, token, swaps })
       .then(() => !cancelled && setSaveState("saved"))
       .catch(() => !cancelled && setSaveState("error"));
     return () => {
       cancelled = true;
     };
-  }, [phase, timeMs, session.playerName, difficulty.api]);
+  }, [phase, timeMs, session.playerName, proof]);
 
   function playAgain() {
     setSaveState("idle");

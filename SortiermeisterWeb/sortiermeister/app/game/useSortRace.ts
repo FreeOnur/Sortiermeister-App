@@ -9,17 +9,48 @@
  * Wichtig: Jede Runde bekommt eine eigene Nummer (`roundRef`). Ein Bot-Schritt,
  * der noch von einer alten Runde unterwegs ist, sieht die falsche Nummer und hört auf.
  * (Früher liefen nach "Nochmal spielen" manchmal zwei Bots gleichzeitig.)
+ *
+ * Die Zahlen kommen vom Server (POST /api/round) zusammen mit einem Ticket. Jeder Tausch wird
+ * mitgeschrieben; beim Sieg prüft der Server damit die Zeit (lib/roundToken.ts).
+ * Ist der Server nicht erreichbar, wird lokal gewürfelt: spielen geht, eintragen nicht (token = null).
  */
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ALGORITHMS, type AlgorithmId } from "./algorithms";
 import type { SortStep } from "./algorithms/types";
 import { createTiles, isSorted, swap, type Tile } from "../lib/numbers";
+import type { DifficultyApiName } from "../lib/difficulty";
+
+/** Neue Runde beim Server holen. null = Server nicht erreichbar. */
+async function fetchRound(difficulty: DifficultyApiName): Promise<{ token: string; tiles: Tile[] } | null> {
+  try {
+    const res = await fetch("/api/round", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ difficulty }),
+      cache: "no-store",
+    });
+    if (!res.ok) return null;
+    const data = (await res.json()) as { token?: unknown; tiles?: unknown };
+    if (typeof data.token !== "string" || !Array.isArray(data.tiles)) return null;
+    return { token: data.token, tiles: data.tiles as Tile[] };
+  } catch {
+    return null;
+  }
+}
 
 export type Phase = "countdown" | "playing" | "won" | "lost";
 
 const COUNTDOWN_FROM = 3;
 
-export function useSortRace({ algorithm, botStepMs }: { algorithm: AlgorithmId; botStepMs: number }) {
+export function useSortRace({
+  algorithm,
+  botStepMs,
+  difficulty,
+}: {
+  algorithm: AlgorithmId;
+  botStepMs: number;
+  difficulty: DifficultyApiName;
+}) {
   const [phase, setPhase] = useState<Phase>("countdown");
   const [countdown, setCountdown] = useState(COUNTDOWN_FROM);
   const [playerTiles, setPlayerTiles] = useState<Tile[]>([]);
@@ -34,6 +65,9 @@ export function useSortRace({ algorithm, botStepMs }: { algorithm: AlgorithmId; 
   const roundRef = useRef(0);
   const phaseRef = useRef<Phase>("countdown");
   const timersRef = useRef<number[]>([]);
+  /** Ticket vom Server und alle Tausch-Züge dieser Runde (für den Eintrag in die Bestenliste) */
+  const tokenRef = useRef<string | null>(null);
+  const swapsRef = useRef<[number, number][]>([]);
   // Tempo als Ref: Ändert das Admin-Panel es während einer Runde, startet die Runde nicht neu,
   // der nächste Bot-Schritt nimmt einfach das neue Tempo.
   const stepMsRef = useRef(botStepMs);
@@ -80,9 +114,10 @@ export function useSortRace({ algorithm, botStepMs }: { algorithm: AlgorithmId; 
   const start = useCallback(() => {
     clearTimers();
     const round = ++roundRef.current;
-    const tiles = createTiles();
-    setPlayerTiles(tiles);
-    setBotTiles(tiles);
+    tokenRef.current = null;
+    swapsRef.current = [];
+    setPlayerTiles([]);
+    setBotTiles([]);
     setBotComparing(null);
     setSelected(null);
     setMoves(0);
@@ -91,20 +126,29 @@ export function useSortRace({ algorithm, botStepMs }: { algorithm: AlgorithmId; 
     setCountdown(COUNTDOWN_FROM);
     changePhase("countdown");
 
-    for (let i = 1; i < COUNTDOWN_FROM; i++) later(round, i * 1000, () => setCountdown(COUNTDOWN_FROM - i));
-    later(round, COUNTDOWN_FROM * 1000, () => {
-      setStartedAt(performance.now());
-      changePhase("playing");
-      runBot(round, tiles);
+    fetchRound(difficulty).then((fromServer) => {
+      if (round !== roundRef.current) return; // inzwischen neue Runde
+      const tiles = fromServer?.tiles ?? createTiles();
+      tokenRef.current = fromServer?.token ?? null;
+      setPlayerTiles(tiles);
+      setBotTiles(tiles);
+      // Countdown ab jetzt: der Server hat seine Uhr gerade eben gestartet
+      for (let i = 1; i < COUNTDOWN_FROM; i++) later(round, i * 1000, () => setCountdown(COUNTDOWN_FROM - i));
+      later(round, COUNTDOWN_FROM * 1000, () => {
+        setStartedAt(performance.now());
+        changePhase("playing");
+        runBot(round, tiles);
+      });
     });
     // runBot hängt nur von algorithm ab (Tempo kommt aus stepMsRef).
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [algorithm]);
+  }, [algorithm, difficulty]);
 
   /** Zwei Felder tauschen (per Antippen oder per Ziehen). */
   const swapTiles = (a: number, b: number) => {
     if (phaseRef.current !== "playing" || a === b) return;
     const next = swap(playerTiles, a, b);
+    swapsRef.current.push([a, b]);
     setPlayerTiles(next);
     setSelected(null);
     setMoves((m) => m + 1);
@@ -131,8 +175,11 @@ export function useSortRace({ algorithm, botStepMs }: { algorithm: AlgorithmId; 
 
   const timeMs = startedAt !== null && finishedAt !== null ? finishedAt - startedAt : null;
 
+  /** Was der Server zum Prüfen braucht. token null = Runde ohne Server, kann nicht eingetragen werden. */
+  const proof = useCallback(() => ({ token: tokenRef.current, swaps: [...swapsRef.current] }), []);
+
   return {
     phase, countdown, playerTiles, botTiles, botComparing, selected, moves,
-    startedAt, finishedAt, timeMs, start, pick, swapTiles,
+    startedAt, finishedAt, timeMs, start, pick, swapTiles, proof,
   };
 }

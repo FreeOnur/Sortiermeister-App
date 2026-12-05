@@ -12,15 +12,19 @@ export type WinnerRecord = {
   difficulty: DifficultyApiName | null;
 };
 
-/** Nach einem Sieg: Zeit in Millisekunden speichern. */
+/**
+ * Nach einem Sieg eintragen. Mit Ticket und Zügen der Runde: Der Server spielt sie nach
+ * und misst die Zeit selbst (Stufe steht im Ticket).
+ */
 export async function sendWinnerRecord(data: {
   name: string;
   timeMs: number;
-  difficulty: DifficultyApiName;
+  token: string;
+  swaps: [number, number][];
 }): Promise<WinnerRecord> {
   return fetchFromAPI<WinnerRecord>("/api/records", {
     method: "POST",
-    body: JSON.stringify({ name: data.name, time: Math.round(data.timeMs), difficulty: data.difficulty }),
+    body: JSON.stringify({ name: data.name, time: Math.round(data.timeMs), token: data.token, swaps: data.swaps }),
   });
 }
 

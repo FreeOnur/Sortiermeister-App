@@ -1,6 +1,6 @@
 # Sortiermeister
 
-Sortier acht Zahlen schneller als der Bot. Du tauschst Balken per Antippen oder Ziehen (Maus oder Finger), der Bot sortiert gleichzeitig mit Bubble Sort oder Insertion Sort. Wer gewinnt, landet in der Bestenliste, getrennt nach Schwierigkeit.
+Sortier acht Zahlen schneller als der Bot. Du tauschst Balken per Antippen oder per Drag & Drop (Maus oder Finger, im Admin-Panel abschaltbar), der Bot sortiert gleichzeitig mit Bubble Sort oder Insertion Sort. Wer gewinnt, landet in der Bestenliste, getrennt nach Schwierigkeit.
 
 | Stufe | Bot macht einen Vergleich alle |
 | --- | --- |
@@ -57,6 +57,7 @@ Windows: Doppelklick auf `start-lokal.bat` (braucht Docker Desktop). Ohne Docker
 `http://<server-ip>:3000/admin`, steht nicht im Menü, nur mit Passwort:
 
 - **Bot-Algorithmen**: welche Algorithmen man auf der Startseite für den Bot wählen kann. Standard: nur Bubble Sort, dann gibt es gar keine Auswahl. Mehrere angehakt = Auswahl erscheint.
+- **Bedienung im Spiel**: „Drag & Drop erlaubt“ an/aus. An (Standard): Balken auf einen anderen ziehen, der andere rutscht schon als Vorschau ins freie Fach, loslassen tauscht. Aus: nur zwei Balken nacheinander antippen. Antippen geht immer. Gilt ab der nächsten Runde (Seite laden oder „Nochmal spielen“). Nur deine Balken lassen sich ziehen, Bot und Demos nie.
 - **Foto-Zustimmungen**: wer Ja oder Nein gesagt hat (nur lesen), pro Name die neueste Entscheidung, Download als CSV für Excel.
 
 Das Passwort steht nur auf dem Server in `.env` (nie im Repo):
@@ -111,24 +112,27 @@ npm run typecheck && npm run lint && npm run build
 app/
 ├── page.tsx                     Startseite
 ├── components/
-│   ├── Bars.tsx                 Zahlen als Balken zeichnen (Spieler, Bot, Demo)
+│   ├── Bars.tsx                 Zahlen als Balken zeichnen (Spieler, Bot, Demo), Antippen + Drag & Drop
 │   ├── SortingDemo.tsx          sich selbst sortierende Balken auf der Startseite
 │   ├── SiteHeader.tsx           Kopfzeile mit Navigation
 │   └── setup/SetupForm.tsx      Name, Stufe, Algorithmus wählen
 ├── game/
-│   ├── page.tsx                 Spielseite (nur Darstellung)
+│   ├── page.tsx                 liest auf dem Server, ob Drag & Drop erlaubt ist
+│   ├── GameView.tsx             Spielseite (nur Darstellung)
 │   ├── useSortRace.ts           die komplette Spiellogik (Countdown, Bot, Sieg/Niederlage)
 │   ├── algorithms/              Bubble Sort, Insertion Sort (liefern Schritt für Schritt)
 │   └── components/              Bahn, Stoppuhr, Ergebnis-Fenster
 ├── leaderboard/                 Bestenliste mit Tab pro Stufe
 ├── algorithmen/                 6 Verfahren: ansehen, vergleichen, üben, O-Notation (learnSteps.ts)
 ├── fotos/                       Kurztext zur Foto-Zustimmung (Popup: components/setup/ConsentDialog.tsx)
-├── admin/                       Admin-Panel: Bot-Algorithmen, Foto-Zustimmungen (Passwort: lib/adminAuth.ts)
+├── admin/                       Admin-Panel: Bot-Algorithmen, Drag & Drop, Foto-Zustimmungen (Passwort: lib/adminAuth.ts)
 ├── datenschutz/                 ausführliche Datenschutzerklärung
 ├── contexts/SessionContext.tsx  wer spielt, mit welchen Einstellungen
 └── lib/
     ├── difficulty.ts            DIE Liste der Stufen (Name + Bot-Tempo)
     ├── numbers.ts               Zahlen erzeugen, prüfen, tauschen
+    ├── dragDrop.ts              Rechnen fürs Ziehen (welche Spalte, wie weit)
+    ├── settings.ts              Admin-Einstellungen lesen/speichern (botAlgorithms, dragDrop)
     ├── time.ts                  Zeiten formatieren und lesen
     └── api/                     Aufrufe an die RestAPI
 ```

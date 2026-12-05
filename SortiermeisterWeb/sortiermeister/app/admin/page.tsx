@@ -1,6 +1,7 @@
 /**
  * /admin: Admin-Panel, nur mit Passwort. Steht absichtlich nicht im Menü.
  *  - Einstellungen: welche Algorithmen der Bot haben darf (Standard: nur Bubble Sort).
+ *  - Bedienung: ob man im Spiel Balken ziehen darf (Drag & Drop) oder nur antippen.
  *  - Foto-Zustimmungen: wer Ja oder Nein gesagt hat (nur lesen). Pro Name zählt die neueste.
  */
 import type { Metadata } from "next";
@@ -14,7 +15,7 @@ import {
   latestPerName,
   verifyToken,
 } from "../lib/adminAuth";
-import { getBotAlgorithms } from "../lib/settings";
+import { getBotAlgorithms, getDragDrop } from "../lib/settings";
 import { ALGORITHM_IDS, ALGORITHMS } from "../game/algorithms";
 
 export const metadata: Metadata = { title: "Admin", robots: { index: false, follow: false } };
@@ -23,9 +24,9 @@ export const dynamic = "force-dynamic";
 export default async function AdminPage({
   searchParams,
 }: {
-  searchParams: Promise<{ fehler?: string; einstellungen?: string }>;
+  searchParams: Promise<{ fehler?: string; einstellungen?: string; bedienung?: string }>;
 }) {
-  const { fehler, einstellungen } = await searchParams;
+  const { fehler, einstellungen, bedienung } = await searchParams;
   const loggedIn = verifyToken((await cookies()).get(ADMIN_COOKIE)?.value);
 
   return (
@@ -45,6 +46,7 @@ export default async function AdminPage({
       ) : loggedIn ? (
         <>
           <Settings status={einstellungen} />
+          <Controls status={bedienung} />
           <ConsentList />
         </>
       ) : (
@@ -103,6 +105,33 @@ async function Settings({ status }: { status?: string }) {
         </button>
         {status === "ok" && <span className="font-semibold text-ink">Gespeichert.</span>}
         {status === "leer" && <span className="text-redpen">Mindestens einen auswählen.</span>}
+        {status === "fehler" && <span className="text-redpen">Speichern hat nicht geklappt.</span>}
+      </div>
+    </form>
+  );
+}
+
+async function Controls({ status }: { status?: string }) {
+  const dragDrop = await getDragDrop();
+  return (
+    <form action="/api/admin/settings" method="post" className="flex flex-col gap-4 rounded-tile bg-card p-6 shadow-sheet ring-1 ring-graphite/5">
+      <input type="hidden" name="bereich" value="bedienung" />
+      <h2 className="text-2xl font-extrabold tracking-tight">Bedienung im Spiel</h2>
+      <p className="text-pencil">
+        An: Balken mit Maus oder Finger auf einen anderen ziehen, loslassen tauscht. Antippen geht immer.
+        Aus: nur zwei Balken nacheinander antippen.
+      </p>
+      <label className="flex h-14 w-fit cursor-pointer items-center gap-3 rounded-tile border border-graphite/12 px-4 font-semibold has-[:checked]:border-ink has-[:checked]:bg-ink/[0.05] has-[:checked]:text-ink">
+        <input type="checkbox" name="dragDrop" value="on" defaultChecked={dragDrop} className="size-5 accent-ink" />
+        Drag &amp; Drop erlaubt
+      </label>
+      <div className="flex flex-wrap items-center gap-3">
+        <button type="submit" className="h-12 rounded-tile bg-ink px-6 font-bold text-white transition-transform active:scale-[0.98]">
+          Speichern
+        </button>
+        {status === "ok" && (
+          <span className="font-semibold text-ink">Gespeichert. Gilt ab der nächsten Runde.</span>
+        )}
         {status === "fehler" && <span className="text-redpen">Speichern hat nicht geklappt.</span>}
       </div>
     </form>

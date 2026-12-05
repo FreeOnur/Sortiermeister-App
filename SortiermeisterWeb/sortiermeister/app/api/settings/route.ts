@@ -1,9 +1,10 @@
-/** GET /api/settings: was die Startseite wissen muss (nur lesen, öffentlich). */
+/** GET /api/settings: was Startseite und Spiel wissen müssen (nur lesen, öffentlich). */
 import { NextResponse } from "next/server";
-import { getBotAlgorithms } from "../../lib/settings";
+import { getBotAlgorithms, getDragDrop } from "../../lib/settings";
 
 export const dynamic = "force-dynamic";
 
 export async function GET() {
-  return NextResponse.json({ botAlgorithms: await getBotAlgorithms() }, { headers: { "Cache-Control": "no-store" } });
+  const [botAlgorithms, dragDrop] = await Promise.all([getBotAlgorithms(), getDragDrop()]);
+  return NextResponse.json({ botAlgorithms, dragDrop }, { headers: { "Cache-Control": "no-store" } });
 }

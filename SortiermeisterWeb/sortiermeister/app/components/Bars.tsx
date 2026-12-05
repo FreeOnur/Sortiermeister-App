@@ -153,15 +153,39 @@ export default function Bars({
     setDragView(null);
     offsets.forEach((mv) => glide(mv, 0));
   }
+  const resetRef = useRef(resetDrag);
+  useEffect(() => {
+    resetRef.current = resetDrag;
+  });
+
+  // Sicherheitsnetz: Loslassen, das den Balken nicht erreicht (Finger neben der Reihe, Fenster gewechselt),
+  // darf kein Ziehen hängen lassen. Sonst bleiben Balken verschoben (übereinander / Lücke) und nichts geht mehr.
+  useEffect(() => {
+    const end = (e: globalThis.PointerEvent) => {
+      if (dragRef.current?.pointerId === e.pointerId) resetRef.current();
+    };
+    const blur = () => dragRef.current && resetRef.current();
+    window.addEventListener("pointerup", end);
+    window.addEventListener("pointercancel", end);
+    window.addEventListener("blur", blur);
+    return () => {
+      window.removeEventListener("pointerup", end);
+      window.removeEventListener("pointercancel", end);
+      window.removeEventListener("blur", blur);
+    };
+  }, []);
 
   function handleDown(event: PointerEvent<HTMLButtonElement>, index: number) {
-    if (disabled || dragRef.current || (event.pointerType === "mouse" && event.button !== 0)) return;
+    if (disabled || (event.pointerType === "mouse" && event.button !== 0)) return;
+    // Altes Ziehen hängt noch (sollte nicht passieren): aufräumen statt alles zu blockieren
+    if (dragRef.current) resetDrag();
     const list = listRef.current;
     if (!list) return;
+    let captured = true;
     try {
       event.currentTarget.setPointerCapture(event.pointerId); // Bewegungen kommen an, auch außerhalb der Reihe
     } catch {
-      // Zeiger schon weg (sehr schneller Tipp): dann eben ohne
+      captured = false; // Zeiger schon weg (sehr schneller Tipp): dann nur Antippen, kein Ziehen
     }
     // Mitten aus dem Layout (offsetLeft), nicht aus getBoundingClientRect: das enthielte laufende Animationen
     const left = list.getBoundingClientRect().left;
@@ -176,7 +200,7 @@ export default function Bars({
       startX: event.clientX,
       startY: event.clientY,
       startTime: event.timeStamp,
-      threshold: dragThreshold(event.pointerType),
+      threshold: captured ? dragThreshold(event.pointerType) : Infinity,
       maxDistance: 0,
       centers,
       moved: false,
@@ -225,7 +249,9 @@ export default function Bars({
     }
     dragRef.current = null;
     setDragView(null);
-    // Tauschen. Das Gleiten ins neue Fach erledigt der FLIP oben (useLayoutEffect).
+    // Erst alle Balken Richtung Platz schicken: Klappt der Tausch nicht (Runde gerade vorbei),
+    // bleibt so nichts verschoben. Klappt er, setzt der FLIP oben die zwei getauschten richtig an.
+    offsets.forEach((mv) => glide(mv, 0));
     onSwap?.(d.from, d.over);
   }
 

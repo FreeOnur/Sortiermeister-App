@@ -45,7 +45,10 @@ namespace RestAPI.Services
                 query = query.Where(r => r.AchievedAt >= startDate.Value);
             if (endDate.HasValue)
                 query = query.Where(r => r.AchievedAt <= endDate.Value);
-            if (difficulty.HasValue)
+            // "SuperHard" gibt es im Spiel nicht mehr: alte SuperHard-Zeiten zählen als Hard
+            if (difficulty == Difficulty.Hard)
+                query = query.Where(r => r.Difficulty == Difficulty.Hard || r.Difficulty == Difficulty.SuperHard);
+            else if (difficulty.HasValue)
                 query = query.Where(r => r.Difficulty == difficulty.Value);
             // Sortieren erst im Speicher: SQLite kann TimeSpan (als TEXT gespeichert) nicht sortieren.
             // Gleicher Name (Groß/klein und Leerzeichen egal): nur die schnellste Zeit zählt.

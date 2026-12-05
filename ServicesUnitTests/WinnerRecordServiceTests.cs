@@ -97,6 +97,16 @@ namespace ServicesUnitTests
             });
         }
         [Test]
+        public void GetTopRecords_Hard_IncludesOldSuperHard()
+        {
+            _Service.CreateRecord(new CreateWinnerRecordDto("Alt", 2200, DateTime.UtcNow, Difficulty.SuperHard));
+            _Service.CreateRecord(new CreateWinnerRecordDto("Neu", 3000, DateTime.UtcNow, Difficulty.Hard));
+            _Service.CreateRecord(new CreateWinnerRecordDto("Leicht", 1000, DateTime.UtcNow, Difficulty.Easy));
+
+            var records = _Service.GetTopRecords(10, difficulty: Difficulty.Hard);
+            Assert.That(records.Select(r => r.Name), Is.EqualTo(new[] { "Alt", "Neu" }));
+        }
+        [Test]
         public void GetTopRecords_SameName_KeepsOnlyFastest()
         {
             _Service.CreateRecord(CreateTestDto("Onur", 2000));

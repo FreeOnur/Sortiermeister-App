@@ -4,10 +4,11 @@ Sortier acht Zahlen schneller als der Bot. Du tauschst Balken per Antippen oder 
 
 | Stufe | Bot macht einen Vergleich alle |
 | --- | --- |
-| Easy | 1,1 s |
-| Medium | 0,7 s |
-| Hard | 0,3 s |
-| Super Hard | 0,15 s |
+| Easy | 0,8 s |
+| Medium | 0,4 s |
+| Hard | 0,09 s |
+
+(Standardwerte, im Admin-Panel änderbar. Früher gab es noch "Super Hard": das ist jetzt Hard, alte Super-Hard-Zeiten zählen in der Bestenliste als Hard.)
 
 ## So hängt alles zusammen
 

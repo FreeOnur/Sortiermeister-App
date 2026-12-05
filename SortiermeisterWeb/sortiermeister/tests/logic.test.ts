@@ -107,15 +107,17 @@ describe("Zeit", () => {
 });
 
 describe("Schwierigkeiten", () => {
-  it("hat genau Easy, Medium, Hard und Super Hard, jede schneller als die davor", () => {
-    expect(DIFFICULTIES.map((d) => d.label)).toEqual(["Easy", "Medium", "Hard", "Super Hard"]);
+  it("hat genau Easy, Medium und Hard, jede schneller als die davor", () => {
+    expect(DIFFICULTIES.map((d) => d.label)).toEqual(["Easy", "Medium", "Hard"]);
     for (let i = 1; i < DIFFICULTIES.length; i++) {
       expect(DIFFICULTIES[i].botStepMs).toBeLessThan(DIFFICULTIES[i - 1].botStepMs);
     }
   });
 
   it("passt zu den Namen der RestAPI und ignoriert Unbekanntes", () => {
-    expect(difficultyFromApi("SuperHard")?.id).toBe("superhard");
+    expect(difficultyFromApi("SuperHard")?.id).toBe("hard"); // alte Super-Hard-Zeiten zählen als Hard
+    expect(parseDifficultyId("superhard")).toBe("hard");
+    expect(difficultyFromApi("Hard")?.id).toBe("hard");
     expect(difficultyFromApi(null)).toBeUndefined();
     expect(parseDifficultyId("impossible")).toBeUndefined();
   });

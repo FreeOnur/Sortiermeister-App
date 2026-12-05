@@ -75,12 +75,11 @@ describe("Tippen statt Ziehen", () => {
 
 describe("Bot-Tempo aus dem Admin-Panel", () => {
   it("liest gespeicherte Werte, Kaputtes wird Standard", () => {
-    const s = parseBotSpeeds("easy:500,hard:9999,medium:abc,superhard:40,foo:1");
+    const s = parseBotSpeeds("easy:500,hard:9999,medium:abc,superhard:40,foo:1"); // superhard gibt es nicht mehr
     expect(s.easy).toBe(500);
     expect(s.hard).toBe(DEFAULT_BOT_SPEEDS.hard); // zu groß
     expect(s.medium).toBe(DEFAULT_BOT_SPEEDS.medium);
-    expect(s.superhard).toBe(40);
-    expect(Object.keys(s)).toHaveLength(4);
+    expect(Object.keys(s)).toEqual(["easy", "medium", "hard"]);
   });
 
   it("nichts gespeichert = Standard, Hin und zurück bleibt gleich", () => {

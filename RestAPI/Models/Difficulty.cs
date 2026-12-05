@@ -11,6 +11,7 @@
         Easy,
         Medium,
         Hard,
+        /// <summary>Nicht mehr im Spiel (ist jetzt Hard). Bleibt für alte Einträge; zählt in der Bestenliste als Hard.</summary>
         SuperHard
     }
 }

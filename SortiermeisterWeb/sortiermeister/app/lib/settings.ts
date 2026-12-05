@@ -4,7 +4,7 @@
  *
  *  - botAlgorithms: welche Algorithmen der Bot haben darf, z. B. "bubble,quick"
  *  - dragDrop:      "on" / "off", ob man Balken im Spiel ziehen darf (aus = nur antippen)
- *  - botSpeeds:     Bot-Tempo pro Stufe in ms, z. B. "easy:800,medium:400,hard:150,superhard:90" ("standard" = Standard)
+ *  - botSpeeds:     Bot-Tempo pro Stufe in ms, z. B. "easy:800,medium:400,hard:90" ("standard" = Standard)
  *  - blockedNames:  gesperrte Namen als JSON-Liste, z. B. ["boss"] (kommen nicht in die Bestenliste)
  */
 import { ALGORITHM_IDS, DEFAULT_BOT_ALGORITHMS, parseAlgorithmId, type AlgorithmId } from "../game/algorithms";
@@ -38,7 +38,7 @@ export const BOT_SPEED_MAX = 3000;
 /** Standard-Tempo aus lib/difficulty.ts */
 export const DEFAULT_BOT_SPEEDS: BotSpeeds = Object.fromEntries(DIFFICULTIES.map((d) => [d.id, d.botStepMs])) as BotSpeeds;
 
-/** "easy:650,hard:180" → alle vier Stufen; Fehlendes, Kaputtes oder außerhalb 30–3000 ms → Standard. */
+/** "easy:650,hard:180" → alle Stufen; Fehlendes, Kaputtes oder außerhalb 30–3000 ms → Standard. */
 export function parseBotSpeeds(value: string | null | undefined): BotSpeeds {
   const speeds = { ...DEFAULT_BOT_SPEEDS };
   for (const part of (value ?? "").split(",")) {

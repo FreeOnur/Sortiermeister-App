@@ -6,10 +6,10 @@
  * `api`       = Name, wie ihn die RestAPI erwartet (Enum `Difficulty` in C#).
  */
 export const DIFFICULTIES = [
-  { id: "easy", api: "Easy", label: "Easy", botStepMs: 1100, hint: "Zum Reinkommen" },
-  { id: "medium", api: "Medium", label: "Medium", botStepMs: 700, hint: "Der Bot wird wach" },
-  { id: "hard", api: "Hard", label: "Hard", botStepMs: 300, hint: "Kaum Zeit zum Denken" },
-  { id: "superhard", api: "SuperHard", label: "Super Hard", botStepMs: 150, hint: "Nur mit Plan" },
+  { id: "easy", api: "Easy", label: "Easy", botStepMs: 650, hint: "Zum Reinkommen" },
+  { id: "medium", api: "Medium", label: "Medium", botStepMs: 400, hint: "Der Bot wird wach" },
+  { id: "hard", api: "Hard", label: "Hard", botStepMs: 180, hint: "Kaum Zeit zum Denken" },
+  { id: "superhard", api: "SuperHard", label: "Super Hard", botStepMs: 90, hint: "Nur mit Plan" },
 ] as const;
 
 export type Difficulty = (typeof DIFFICULTIES)[number];
@@ -31,7 +31,7 @@ export function difficultyFromApi(name: string | null | undefined): Difficulty |
   return DIFFICULTIES.find((d) => d.api === name);
 }
 
-/** "1100" → "1,1 s", "150" → "0,15 s" */
+/** "650" → "0,65 s", "90" → "0,09 s" */
 export function formatBotStep(ms: number): string {
   return `${(ms / 1000).toLocaleString("de-AT", { maximumFractionDigits: 2 })} s`;
 }

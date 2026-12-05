@@ -14,7 +14,7 @@ export default function FotosPage() {
 
       <dl className="flex flex-col gap-4 rounded-tile bg-card p-6 leading-relaxed shadow-sheet ring-1 ring-graphite/5 sm:p-8">
         <Row title="Wofür">{PHOTO_CONSENT_PURPOSES.join(", ")}. Ohne Bezahlung, nie bloßstellend.</Row>
-        <Row title="Bei Nein">Du spielst ganz normal, wir verwenden keine Fotos von dir.</Row>
+        <Row title="Bei Nein">Dann kannst du leider nicht mitspielen. Mitspielen geht nur mit Ja.</Row>
         <Row title="Meinung ändern">
           Jederzeit, ohne Grund: bei {PHOTO_CONSENT_CONTACT} melden. Schon Gedrucktes bleibt.
         </Row>

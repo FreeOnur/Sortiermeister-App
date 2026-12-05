@@ -70,7 +70,7 @@ Ohne diese Zeile ist das Admin-Panel aus. Passwort ändern: Zeile anpassen, dann
 
 ## Fotos
 
-Beim Klick auf „Spiel starten“ fragt ein Popup: **Dürfen wir beim Spielen Fotos von dir machen und verwenden?** Ohne Antwort kein Spiel. Gespeichert werden Name, Ja/Nein, Uhrzeit und Textfassung. Im Spiel steht oben „Fotos erlaubt“ oder „Keine Fotos“. Zwecke, Kontakt und Verantwortlicher stehen in `app/lib/photoConsent.ts` (bei Änderungen `PHOTO_CONSENT_VERSION` aufs neue Datum setzen). Kurztext: `/fotos`, alles ganz genau: `/datenschutz` (unten im Footer verlinkt).
+Beim Klick auf „Spiel starten“ fragt ein Popup: **Dürfen wir beim Spielen Fotos von dir machen und verwenden?** **Spielen geht nur mit Ja.** Bei Nein bleibt man auf der Startseite (das Nein wird trotzdem gespeichert). Gespeichert werden Name, Ja/Nein, Uhrzeit und Textfassung; klappt das Speichern nicht, startet das Spiel nicht. Zwecke, Kontakt und Verantwortlicher stehen in `app/lib/photoConsent.ts` (bei Änderungen `PHOTO_CONSENT_VERSION` aufs neue Datum setzen). Kurztext: `/fotos`, alles ganz genau: `/datenschutz` (unten im Footer verlinkt).
 
 ## Zufallszahlen
 

@@ -3,7 +3,7 @@
  * Wenn sich der Text ändert, VERSION auf das heutige Datum setzen: Jede gespeicherte
  * Entscheidung merkt sich die Version, damit klar ist, welchem Text zugestimmt wurde.
  */
-export const PHOTO_CONSENT_VERSION = "2026-12-04";
+export const PHOTO_CONSENT_VERSION = "2026-12-05";
 
 /**
  * Verantwortlich im Sinne der DSGVO (steht auf /datenschutz). BITTE ANPASSEN:

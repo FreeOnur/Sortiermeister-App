@@ -1,7 +1,7 @@
 "use client";
 /**
  * Startseite: Name, Algorithmus und Schwierigkeit wählen, dann ab ins Spiel.
- * Beim Start fragt ein Popup nach den Fotos (Ja/Nein). Ohne Antwort kein Spiel.
+ * Beim Start fragt ein Popup nach den Fotos. Spielen nur mit Ja; bei Nein bleibt man auf der Startseite.
  * Die Entscheidung wird mit Name und Zeit gespeichert (POST /api/consent).
  * Die Auswahl wird in der Session gespeichert (siehe contexts/SessionContext.tsx).
  */
@@ -24,6 +24,8 @@ export default function SetupForm({ botAlgorithms }: { botAlgorithms: AlgorithmI
   const [difficultyDraft, setDifficulty] = useState<DifficultyId | null>(null);
   const [asking, setAsking] = useState(false);
   const [sending, setSending] = useState(false);
+  const [declined, setDeclined] = useState(false);
+  const [failed, setFailed] = useState(false);
   const name = nameDraft ?? session?.playerName ?? "";
   const wanted = algorithmDraft ?? session?.algorithm;
   // Im Admin-Panel abgeschaltet? Dann den ersten erlaubten nehmen.
@@ -31,30 +33,39 @@ export default function SetupForm({ botAlgorithms }: { botAlgorithms: AlgorithmI
   const difficulty = difficultyDraft ?? session?.difficulty ?? DEFAULT_DIFFICULTY;
 
   const trimmed = name.trim();
-  // Gleicher Name wie in der letzten Runde ("Stufe ändern"): nicht nochmal fragen.
-  const knownConsent = session && session.playerName === trimmed ? session.photoConsent : null;
+  // Gleicher Name hat in dieser Session schon Ja gesagt ("Stufe ändern"): nicht nochmal fragen.
+  const alreadyAgreed = session?.playerName === trimmed && session.photoConsent;
 
-  function start(photoConsent: boolean) {
-    setSession({ playerName: trimmed, algorithm, difficulty, photoConsent });
+  function start() {
+    setSession({ playerName: trimmed, algorithm, difficulty, photoConsent: true });
     router.push("/game");
   }
 
   function handleSubmit(event: FormEvent) {
     event.preventDefault();
     if (!trimmed) return;
-    if (knownConsent !== null) start(knownConsent);
-    else setAsking(true);
+    if (alreadyAgreed) start();
+    else {
+      setDeclined(false);
+      setFailed(false);
+      setAsking(true);
+    }
   }
 
   async function answer(given: boolean) {
     setSending(true);
+    setFailed(false);
     try {
+      // Auch ein Nein wird gespeichert (Nachweis). Ohne gespeichertes Ja kein Spiel.
       await sendPhotoConsent(trimmed, given);
     } catch {
-      // Speichern fehlgeschlagen (z. B. API aus): Spielen geht trotzdem.
-      // Für Fotos zählt nur eine Entscheidung, die in der Liste steht.
+      setSending(false);
+      setFailed(true);
+      return;
     }
-    start(given);
+    setSending(false);
+    if (given) start();
+    else setDeclined(true);
   }
 
   return (
@@ -136,7 +147,7 @@ export default function SetupForm({ botAlgorithms }: { botAlgorithms: AlgorithmI
         {trimmed ? `Spiel starten als ${trimmed}` : "Erst Namen eingeben"}
       </button>
 
-      {asking && <ConsentDialog name={trimmed} busy={sending} onAnswer={answer} onCancel={() => setAsking(false)} />}
+      {asking && <ConsentDialog name={trimmed} busy={sending} declined={declined} failed={failed} onAnswer={answer} onCancel={() => setAsking(false)} />}
     </form>
   );
 }

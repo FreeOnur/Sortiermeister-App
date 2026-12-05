@@ -16,9 +16,9 @@ const START: Tile[] = [31, 9, 44, 17, 3, 26, 50, 12].map((value, id) => ({ id, v
 const IDS = Object.keys(LEARN_ALGORITHMS) as LearnAlgorithmId[];
 
 const SPEEDS = [
-  { id: "slow", emoji: "🐢", label: "Langsam", ms: 1400 },
-  { id: "normal", emoji: "🐇", label: "Normal", ms: 700 },
-  { id: "fast", emoji: "🐆", label: "Schnell", ms: 200 },
+  { id: "slow", emoji: "🐢", label: "Langsam", ms: 900 },
+  { id: "normal", emoji: "🐇", label: "Normal", ms: 400 },
+  { id: "fast", emoji: "🐆", label: "Schnell", ms: 120 },
 ] as const;
 type SpeedId = (typeof SPEEDS)[number]["id"];
 
@@ -238,7 +238,7 @@ function PracticeView({ steps, onShuffle }: { steps: LearnStep[]; onShuffle: () 
   // Kein Vergleich: kurz zeigen, dann von selbst weiter
   useEffect(() => {
     if (atEnd || isCompare) return;
-    const t = window.setTimeout(() => setIndex((i) => i + 1), 900);
+    const t = window.setTimeout(() => setIndex((i) => i + 1), 600);
     return () => window.clearTimeout(t);
   }, [atEnd, isCompare, index]);
 

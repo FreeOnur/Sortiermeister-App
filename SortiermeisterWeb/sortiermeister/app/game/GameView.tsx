@@ -26,10 +26,11 @@ export default function GameView({ dragDrop: initialDragDrop }: { dragDrop: bool
   const { session, ready } = useSession();
 
   useEffect(() => {
-    if (ready && !session) router.replace("/");
+    // Ohne Session oder ohne Ja zu Fotos kein Spiel
+    if (ready && (!session || !session.photoConsent)) router.replace("/");
   }, [ready, session, router]);
 
-  if (!session) return null;
+  if (!session || !session.photoConsent) return null;
   // key: neue Einstellungen = komplett neues Spiel
   return (
     <Race

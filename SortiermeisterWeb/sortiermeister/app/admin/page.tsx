@@ -3,7 +3,7 @@
  *  - Einstellungen: welche Algorithmen der Bot haben darf (Standard: nur Bubble Sort).
  *  - Bedienung: ob man im Spiel Balken ziehen darf (Drag & Drop) oder nur antippen.
  *  - Bot-Tempo: wie schnell der Bot pro Stufe ist.
- *  - Bestenliste: falsche oder unpassende Einträge löschen.
+ *  - Bestenliste: falsche Einträge löschen, Namen sperren (alle Einträge weg, kann nicht mehr eingetragen werden).
  *  - Foto-Zustimmungen: wer Ja oder Nein gesagt hat (nur lesen). Pro Name zählt die neueste.
  */
 import type { Metadata } from "next";
@@ -17,7 +17,7 @@ import {
   latestPerName,
   verifyToken,
 } from "../lib/adminAuth";
-import { BOT_SPEED_MAX, BOT_SPEED_MIN, DEFAULT_BOT_SPEEDS, getBotAlgorithms, getBotSpeeds, getDragDrop } from "../lib/settings";
+import { BOT_SPEED_MAX, BOT_SPEED_MIN, DEFAULT_BOT_SPEEDS, getBlockedNames, getBotAlgorithms, getBotSpeeds, getDragDrop } from "../lib/settings";
 import { DIFFICULTIES } from "../lib/difficulty";
 import { formatDuration, parseTimeSpan } from "../lib/time";
 import { ALGORITHM_IDS, ALGORITHMS } from "../game/algorithms";
@@ -197,6 +197,7 @@ type RecordRow = { id: number; name: string; time: string; difficulty: string | 
 
 async function Records({ status }: { status?: string }) {
   let rows: RecordRow[];
+  const blocked = await getBlockedNames();
   try {
     const res = await fetch(`${process.env.API_URL || "http://localhost:8080"}/api/WinnerRecord?limit=50`, { cache: "no-store" });
     if (!res.ok) throw new Error();
@@ -208,11 +209,13 @@ async function Records({ status }: { status?: string }) {
     <section id="bestenliste" className="flex flex-col gap-4 rounded-tile bg-card p-6 shadow-sheet ring-1 ring-graphite/5">
       <h2 className="text-2xl font-extrabold tracking-tight">Bestenliste</h2>
       <p className="text-pencil">
-        Die schnellsten 50 (pro Name nur die beste Zeit). Gefälschte oder unpassende Einträge hier löschen. Danach erscheint die
-        nächstbeste Zeit dieses Namens, falls es eine gibt.
+        Die schnellsten 50 (pro Name nur die beste Zeit). <b>Löschen</b> entfernt nur diesen Eintrag (danach erscheint die
+        nächstbeste Zeit des Namens). <b>Sperren</b> entfernt alle Einträge des Namens, und er kann nicht mehr eingetragen werden.
       </p>
       {status === "geloescht" && <p className="font-semibold text-ink">Gelöscht.</p>}
-      {status === "fehler" && <p className="text-redpen">Löschen hat nicht geklappt.</p>}
+      {status === "gesperrt" && <p className="font-semibold text-ink">Name gesperrt, alle Einträge entfernt.</p>}
+      {status === "entsperrt" && <p className="font-semibold text-ink">Sperre aufgehoben.</p>}
+      {status === "fehler" && <p className="text-redpen">Hat nicht geklappt.</p>}
       {rows.length === 0 ? (
         <p className="text-pencil">Noch keine Einträge.</p>
       ) : (
@@ -225,17 +228,46 @@ async function Records({ status }: { status?: string }) {
                   <td className="py-2 pr-3 font-mono tabular">{formatDuration(parseTimeSpan(r.time))}</td>
                   <td className="py-2 pr-3 text-sm text-pencil">{r.difficulty ?? "–"}</td>
                   <td className="py-2 text-right">
-                    <form action="/api/admin/records" method="post">
-                      <input type="hidden" name="id" value={r.id} />
-                      <button type="submit" className="h-10 rounded-tile px-4 font-semibold text-redpen ring-1 ring-redpen/30">
-                        Löschen
-                      </button>
-                    </form>
+                    <div className="flex justify-end gap-2">
+                      <form action="/api/admin/records" method="post">
+                        <input type="hidden" name="aktion" value="loeschen" />
+                        <input type="hidden" name="id" value={r.id} />
+                        <button type="submit" className="h-10 rounded-tile px-4 font-semibold text-redpen ring-1 ring-redpen/30">
+                          Löschen
+                        </button>
+                      </form>
+                      <form action="/api/admin/records" method="post">
+                        <input type="hidden" name="aktion" value="sperren" />
+                        <input type="hidden" name="name" value={r.name} />
+                        <button type="submit" className="h-10 rounded-tile bg-redpen px-4 font-semibold text-white">
+                          Sperren
+                        </button>
+                      </form>
+                    </div>
                   </td>
                 </tr>
               ))}
             </tbody>
           </table>
+        </div>
+      )}
+      {blocked.length > 0 && (
+        <div className="flex flex-col gap-2 border-t border-grid pt-4">
+          <h3 className="font-bold">Gesperrte Namen</h3>
+          <ul className="flex flex-wrap gap-2">
+            {blocked.map((n) => (
+              <li key={n}>
+                <form action="/api/admin/records" method="post" className="flex items-center gap-2 rounded-tile bg-sheet py-1 pl-3 pr-1 ring-1 ring-graphite/10">
+                  <span className="[overflow-wrap:anywhere]">{n}</span>
+                  <input type="hidden" name="aktion" value="entsperren" />
+                  <input type="hidden" name="name" value={n} />
+                  <button type="submit" className="h-9 rounded-tile px-3 text-sm font-semibold ring-1 ring-graphite/15">
+                    Entsperren
+                  </button>
+                </form>
+              </li>
+            ))}
+          </ul>
         </div>
       )}
     </section>

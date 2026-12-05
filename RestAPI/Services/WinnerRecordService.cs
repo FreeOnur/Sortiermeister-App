@@ -19,6 +19,16 @@ namespace RestAPI.Services
             _Context.WinnerRecords.FirstOrDefault(s => s.ID == id) is WinnerRecord record
                 ? (_Context.WinnerRecords.Remove(record), _Context.SaveChanges(), record).record
                 : throw new KeyNotFoundException("Record not found.");
+        public int DeleteRecordsByName(string name)
+        {
+            var key = (name ?? "").Trim().ToLowerInvariant();
+            if (key.Length == 0) throw new ArgumentException("Name must not be empty.", nameof(name));
+            // Im Speicher vergleichen: SQLite kennt ToLowerInvariant für Umlaute nicht zuverlässig
+            var matches = _Context.WinnerRecords.ToList().Where(r => r.Name.Trim().ToLowerInvariant() == key).ToList();
+            _Context.WinnerRecords.RemoveRange(matches);
+            _Context.SaveChanges();
+            return matches.Count;
+        }
         public WinnerRecord GetRecordByID(int id) =>
             _Context.WinnerRecords.FirstOrDefault(s => s.ID == id)
                 ?? throw new KeyNotFoundException("Record not found.");

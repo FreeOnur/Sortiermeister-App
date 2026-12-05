@@ -36,6 +36,23 @@ namespace RestAPI.Controllers
                 return HandleInternalError(ex);
             }
         }
+        /// <summary>DELETE /api/WinnerRecord/by-name?name=Max: alle Einträge eines Namens (nur intern, fürs Admin-Panel)</summary>
+        [HttpDelete("by-name")]
+        public IActionResult DeleteRecordsByName([FromQuery] string name)
+        {
+            try
+            {
+                return Ok(new { deleted = _Service.DeleteRecordsByName(name) });
+            }
+            catch (ArgumentException aEx)
+            {
+                return BadRequest(aEx.Message);
+            }
+            catch (Exception ex)
+            {
+                return HandleInternalError(ex);
+            }
+        }
         [HttpDelete("{id}")]
         public IActionResult DeleteRecord(int id)
         {

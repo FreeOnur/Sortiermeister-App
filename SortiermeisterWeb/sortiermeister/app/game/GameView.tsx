@@ -113,7 +113,11 @@ function Race({
   const playing = phase === "playing";
 
   return (
-    <div className="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-6 px-4 py-5 sm:px-6 sm:py-6">
+    <div
+      // Spielfläche: kein Rechtsklick-Menü, kein Markieren von Text aus Versehen
+      onContextMenu={(e) => e.preventDefault()}
+      className="mx-auto flex w-full max-w-6xl flex-1 select-none flex-col gap-6 px-4 py-5 [-webkit-touch-callout:none] sm:px-6 sm:py-6"
+    >
       <div className="flex flex-wrap items-center justify-between gap-4 rounded-tile bg-card px-5 py-3 shadow-sheet ring-1 ring-graphite/5 sm:px-6">
         <div className="flex flex-col">
           <span className="text-xl font-extrabold tracking-tight">{session.playerName}</span>
@@ -158,7 +162,7 @@ function Race({
         </Lane>
 
         <Lane title="Bot" detail={ALGORITHMS[session.algorithm].label} inPlace={countInPlace(race.botTiles)} total={TILE_COUNT} tone="bot">
-          <Bars tiles={race.botTiles} variant="bot" comparing={race.botComparing} className="h-[clamp(90px,14svh,170px)]" />
+          <Bars tiles={race.botTiles} variant="bot" comparing={race.botComparing} swapMs={botStepMs} className="h-[clamp(90px,14svh,170px)]" />
         </Lane>
 
         <AnimatePresence>

@@ -6,9 +6,9 @@
  * `api`       = Name, wie ihn die RestAPI erwartet (Enum `Difficulty` in C#).
  */
 export const DIFFICULTIES = [
-  { id: "easy", api: "Easy", label: "Easy", botStepMs: 650, hint: "Zum Reinkommen" },
+  { id: "easy", api: "Easy", label: "Easy", botStepMs: 800, hint: "Zum Reinkommen" },
   { id: "medium", api: "Medium", label: "Medium", botStepMs: 400, hint: "Der Bot wird wach" },
-  { id: "hard", api: "Hard", label: "Hard", botStepMs: 180, hint: "Kaum Zeit zum Denken" },
+  { id: "hard", api: "Hard", label: "Hard", botStepMs: 150, hint: "Kaum Zeit zum Denken" },
   { id: "superhard", api: "SuperHard", label: "Super Hard", botStepMs: 90, hint: "Nur mit Plan" },
 ] as const;
 
@@ -31,7 +31,7 @@ export function difficultyFromApi(name: string | null | undefined): Difficulty |
   return DIFFICULTIES.find((d) => d.api === name);
 }
 
-/** "650" → "0,65 s", "90" → "0,09 s" */
+/** "800" → "0,8 s", "90" → "0,09 s" */
 export function formatBotStep(ms: number): string {
   return `${(ms / 1000).toLocaleString("de-AT", { maximumFractionDigits: 2 })} s`;
 }

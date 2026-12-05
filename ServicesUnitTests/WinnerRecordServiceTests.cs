@@ -113,6 +113,18 @@ namespace ServicesUnitTests
             });
         }
         [Test]
+        public void DeleteRecordsByName_RemovesAllOfThatName()
+        {
+            _Service.CreateRecord(CreateTestDto("Boss", 1000));
+            _Service.CreateRecord(CreateTestDto(" boss", 2000));
+            _Service.CreateRecord(CreateTestDto("Mia", 1800));
+
+            Assert.That(_Service.DeleteRecordsByName("BOSS "), Is.EqualTo(2));
+            var left = _Service.GetTopRecords(10);
+            Assert.That(left.Select(r => r.Name), Is.EqualTo(new[] { "Mia" }));
+            Assert.Throws<ArgumentException>(() => _Service.DeleteRecordsByName("  "));
+        }
+        [Test]
         public void GetTopRecords_NoRecords_ReturnsEmptyList()
         {
             var records = _Service.GetTopRecords(2);

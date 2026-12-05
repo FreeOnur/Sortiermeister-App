@@ -4,7 +4,8 @@
  *
  *  - botAlgorithms: welche Algorithmen der Bot haben darf, z. B. "bubble,quick"
  *  - dragDrop:      "on" / "off", ob man Balken im Spiel ziehen darf (aus = nur antippen)
- *  - botSpeeds:     Bot-Tempo pro Stufe in ms, z. B. "easy:650,medium:400,hard:180,superhard:90"
+ *  - botSpeeds:     Bot-Tempo pro Stufe in ms, z. B. "easy:800,medium:400,hard:150,superhard:90" ("standard" = Standard)
+ *  - blockedNames:  gesperrte Namen als JSON-Liste, z. B. ["boss"] (kommen nicht in die Bestenliste)
  */
 import { ALGORITHM_IDS, DEFAULT_BOT_ALGORITHMS, parseAlgorithmId, type AlgorithmId } from "../game/algorithms";
 import { DIFFICULTIES, type DifficultyId } from "./difficulty";
@@ -13,6 +14,20 @@ const API_URL = process.env.API_URL || "http://localhost:8080";
 const BOT_KEY = "botAlgorithms";
 const DRAG_KEY = "dragDrop";
 const SPEED_KEY = "botSpeeds";
+const BLOCK_KEY = "blockedNames";
+
+/** Namen vergleichen wie die RestAPI: Groß/klein und Leerzeichen am Rand egal */
+export const nameKey = (name: string) => name.trim().toLowerCase();
+
+/** Gespeicherte Sperrliste lesen; Kaputtes = leer */
+export function parseBlockedNames(value: string | null | undefined): string[] {
+  try {
+    const list = JSON.parse(value ?? "[]");
+    return Array.isArray(list) ? [...new Set(list.filter((v): v is string => typeof v === "string").map(nameKey))].filter(Boolean) : [];
+  } catch {
+    return [];
+  }
+}
 
 export type BotSpeeds = Record<DifficultyId, number>;
 
@@ -99,6 +114,23 @@ export async function getBotSpeeds(): Promise<BotSpeeds> {
   return parseBotSpeeds(await readSetting(SPEED_KEY));
 }
 
+/** Zurück auf Standard: speichert nur "standard", damit spätere neue Standardwerte automatisch gelten. */
+export async function resetBotSpeeds(): Promise<void> {
+  await writeSetting(SPEED_KEY, "standard");
+}
+
 export async function saveBotSpeeds(speeds: BotSpeeds): Promise<void> {
   await writeSetting(SPEED_KEY, formatBotSpeeds(parseBotSpeeds(formatBotSpeeds(speeds))));
+}
+
+/** Gesperrte Namen (klein geschrieben). Bei Fehlern: leer. */
+export async function getBlockedNames(): Promise<string[]> {
+  return parseBlockedNames(await readSetting(BLOCK_KEY));
+}
+
+/** Speichern; die Liste darf höchstens 500 Zeichen lang sein (RestAPI), dann fliegen die ältesten raus. */
+export async function saveBlockedNames(names: string[]): Promise<void> {
+  let list = parseBlockedNames(JSON.stringify(names));
+  while (JSON.stringify(list).length > 500) list = list.slice(1);
+  await writeSetting(BLOCK_KEY, JSON.stringify(list));
 }

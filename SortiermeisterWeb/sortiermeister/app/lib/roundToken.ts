@@ -13,10 +13,14 @@
  *     höchstens um die Netzwerk-Verzögerung schneller machen (siehe LATENCY_ALLOWANCE_MS).
  *  4. Jedes Ticket gilt nur einmal und nur 30 Minuten.
  *  5. Pro Tausch braucht ein Mensch Zeit (zwei Mal tippen): unter MS_PER_SWAP pro Tausch = abgelehnt.
+ *  6. Algorithmus und Bot-Tempo stehen auch im Ticket: Der Server rechnet aus, wann der Bot fertig war.
+ *     Wer langsamer war als der Bot, hat verloren und kommt nicht in die Bestenliste.
  */
 import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import { createTiles, isSorted, swap, TILE_COUNT, type Tile } from "./numbers";
 import { DIFFICULTIES, type DifficultyApiName } from "./difficulty";
+import { parseAlgorithmId, type AlgorithmId } from "../game/algorithms";
+import { botFinishMs } from "../game/botTiming";
 
 /** Countdown 3, 2, 1 vor dem Start (muss zu useSortRace passen) */
 export const COUNTDOWN_MS = 3000;
@@ -28,8 +32,10 @@ export const MIN_REACTION_MS = 500;
 export const MS_PER_SWAP = 250;
 export const ROUND_MAX_AGE_MS = 30 * 60 * 1000;
 export const MAX_SWAPS = 200;
+/** Browser-Timer laufen etwas langsamer als gerechnet: so viel Spielraum beim Vergleich mit dem Bot */
+export const BOT_TOLERANCE_MS = 250;
 
-type Payload = { v: 1; n: string; t: number; d: DifficultyApiName; tiles: number[] };
+type Payload = { v: 2; n: string; t: number; d: DifficultyApiName; a: AlgorithmId; s: number; tiles: number[] };
 
 // Auf globalThis, damit alle Routen im selben Server denselben Schlüssel und dieselbe Liste sehen.
 // Neuer Schlüssel bei jedem Neustart: dann gelten nur laufende Runden nicht mehr, sonst nichts.
@@ -40,9 +46,22 @@ const b64 = (s: string) => Buffer.from(s).toString("base64url");
 const sign = (data: string) => createHmac("sha256", state.secret).update(data).digest("base64url");
 
 /** Neue Runde: Zahlen vom Server, dazu das unterschriebene Ticket. */
-export function createRound(difficulty: DifficultyApiName, now = Date.now()): { token: string; tiles: Tile[] } {
+export function createRound(
+  difficulty: DifficultyApiName,
+  algorithm: AlgorithmId,
+  stepMs: number,
+  now = Date.now(),
+): { token: string; tiles: Tile[] } {
   const tiles = createTiles();
-  const payload: Payload = { v: 1, n: randomBytes(12).toString("base64url"), t: now, d: difficulty, tiles: tiles.map((t) => t.value) };
+  const payload: Payload = {
+    v: 2,
+    n: randomBytes(12).toString("base64url"),
+    t: now,
+    d: difficulty,
+    a: algorithm,
+    s: stepMs,
+    tiles: tiles.map((t) => t.value),
+  };
   const data = b64(JSON.stringify(payload));
   return { token: `${data}.${sign(data)}`, tiles };
 }
@@ -61,7 +80,7 @@ export function readRound(token: unknown, now = Date.now()): Payload | null {
   } catch {
     return null;
   }
-  if (p?.v !== 1 || typeof p.t !== "number" || now - p.t > ROUND_MAX_AGE_MS || now < p.t) return null;
+  if (p?.v !== 2 || typeof p.t !== "number" || !parseAlgorithmId(p.a) || typeof p.s !== "number" || now - p.t > ROUND_MAX_AGE_MS || now < p.t) return null;
   if (!DIFFICULTIES.some((d) => d.api === p.d) || !Array.isArray(p.tiles) || p.tiles.length !== TILE_COUNT) return null;
   return p;
 }
@@ -96,5 +115,7 @@ export function checkWin(p: Payload, swaps: unknown, clientTimeMs: unknown, now 
   // Nie schneller als Server-Messung minus Netzwerk, nie langsamer als die Server-Messung
   const timeMs = Math.round(Math.min(serverMs, Math.max(client, serverMs - LATENCY_ALLOWANCE_MS)));
   if (timeMs < MIN_REACTION_MS + swaps.length * MS_PER_SWAP) return { ok: false, reason: "Zu schnell für einen Menschen" };
+  const bot = botFinishMs(p.a, p.tiles.map((value, id) => ({ id, value })), p.s);
+  if (timeMs > bot + BOT_TOLERANCE_MS) return { ok: false, reason: "Der Bot war schneller" };
   return { ok: true, timeMs };
 }

@@ -21,18 +21,21 @@ import { createTiles, isSorted, swap, type Tile } from "../lib/numbers";
 import type { DifficultyApiName } from "../lib/difficulty";
 
 /** Neue Runde beim Server holen. null = Server nicht erreichbar. */
-async function fetchRound(difficulty: DifficultyApiName): Promise<{ token: string; tiles: Tile[] } | null> {
+async function fetchRound(
+  difficulty: DifficultyApiName,
+  algorithm: AlgorithmId,
+): Promise<{ token: string; tiles: Tile[]; stepMs: number | null } | null> {
   try {
     const res = await fetch("/api/round", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ difficulty }),
+      body: JSON.stringify({ difficulty, algorithm }),
       cache: "no-store",
     });
     if (!res.ok) return null;
-    const data = (await res.json()) as { token?: unknown; tiles?: unknown };
+    const data = (await res.json()) as { token?: unknown; tiles?: unknown; stepMs?: unknown };
     if (typeof data.token !== "string" || !Array.isArray(data.tiles)) return null;
-    return { token: data.token, tiles: data.tiles as Tile[] };
+    return { token: data.token, tiles: data.tiles as Tile[], stepMs: typeof data.stepMs === "number" ? data.stepMs : null };
   } catch {
     return null;
   }
@@ -95,7 +98,8 @@ export function useSortRace({
     const tick = () => {
       if (phaseRef.current !== "playing") return;
       const next: IteratorResult<SortStep> = steps.next();
-      if (next.done || next.value.comparing === null) {
+      // Fertig, sobald die Balken sortiert dastehen (gleiche Regel wie der Server, game/botTiming.ts)
+      if (next.done || next.value.comparing === null || isSorted(next.value.tiles)) {
         // Bot ist fertig sortiert, bevor du es warst.
         setBotTiles(next.done ? startTiles.toSorted((a, b) => a.value - b.value) : next.value.tiles);
         setBotComparing(null);
@@ -126,10 +130,12 @@ export function useSortRace({
     setCountdown(COUNTDOWN_FROM);
     changePhase("countdown");
 
-    fetchRound(difficulty).then((fromServer) => {
+    fetchRound(difficulty, algorithm).then((fromServer) => {
       if (round !== roundRef.current) return; // inzwischen neue Runde
       const tiles = fromServer?.tiles ?? createTiles();
       tokenRef.current = fromServer?.token ?? null;
+      // Bot-Tempo vom Server übernehmen, damit Spiel und Prüfung genau gleich rechnen
+      if (fromServer?.stepMs) stepMsRef.current = fromServer.stepMs;
       setPlayerTiles(tiles);
       setBotTiles(tiles);
       // Countdown ab jetzt: der Server hat seine Uhr gerade eben gestartet

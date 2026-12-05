@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { checkWin, consumeRound, COUNTDOWN_MS, createRound, readRound } from "../app/lib/roundToken";
 import { isSorted, swap, type Tile } from "../app/lib/numbers";
+import { botFinishMs, botFinishStep } from "../app/game/botTiming";
+import { bubbleSort } from "../app/game/algorithms/bubbleSort";
 
 /** Züge, die die Zahlen sortieren (Selection Sort) */
 function solve(tiles: Tile[]): [number, number][] {
@@ -22,7 +24,7 @@ describe("Fälschungssichere Runden", () => {
   const start = 1_000_000;
 
   it("echte Runde mit echter Zeit wird angenommen, Zeit vom Server begrenzt", () => {
-    const { token, tiles } = createRound("Medium", start);
+    const { token, tiles } = createRound("Medium", "bubble", 3000, start);
     const round = readRound(token, start + 1000)!;
     expect(round).not.toBeNull();
     const swaps = solve(tiles);
@@ -34,7 +36,7 @@ describe("Fälschungssichere Runden", () => {
   });
 
   it("die 1-Sekunden-Fälschung klappt nicht mehr", () => {
-    const { token, tiles } = createRound("Easy", start);
+    const { token, tiles } = createRound("Easy", "bubble", 3000, start);
     const round = readRound(token, start)!;
     // Sofort nach dem Countdown abgeschickt, wie ein Skript es tun würde
     const r = checkWin(round, solve(tiles), 1000, start + COUNTDOWN_MS + 1000);
@@ -42,7 +44,7 @@ describe("Fälschungssichere Runden", () => {
   });
 
   it("nicht sortiert, kaputte Züge oder verändertes Ticket = abgelehnt", () => {
-    const { token, tiles } = createRound("Hard", start);
+    const { token, tiles } = createRound("Hard", "bubble", 3000, start);
     const round = readRound(token, start)!;
     const end = start + COUNTDOWN_MS + 20000;
     expect(checkWin(round, [[0, 1]], 20000, end).ok).toBe(isSorted(swap(tiles, 0, 1)));
@@ -58,9 +60,35 @@ describe("Fälschungssichere Runden", () => {
   });
 
   it("jedes Ticket nur einmal", () => {
-    const { token } = createRound("Medium", start);
+    const { token } = createRound("Medium", "bubble", 3000, start);
     const round = readRound(token, start)!;
     expect(consumeRound(round, start)).toBe(true);
     expect(consumeRound(round, start)).toBe(false);
+  });
+});
+
+describe("Wer langsamer als der Bot war, kommt nicht rein", () => {
+  const start = 2_000_000;
+
+  it("Bot ist fertig, sobald seine Balken sortiert dastehen (nicht erst nach dem letzten Vergleich)", () => {
+    const tiles = [2, 1, 3, 4, 5, 6, 7, 8].map((value, id) => ({ id, value }));
+    const steps = [...bubbleSort(tiles)];
+    // Nach dem ersten Tausch ist alles sortiert, Bubble Sort vergleicht aber noch weiter
+    expect(steps.length).toBeGreaterThan(3);
+    expect(botFinishStep("bubble", tiles)).toBe(1);
+    expect(botFinishMs("bubble", tiles, 400)).toBe(400);
+  });
+
+  it("langsamer als der Bot = abgelehnt, schneller = angenommen", () => {
+    const { token, tiles } = createRound("Hard", "bubble", 150, start);
+    const round = readRound(token, start)!;
+    const swaps = solve(tiles);
+    const bot = botFinishMs("bubble", tiles, 150);
+    const late = bot + 2000;
+    expect(checkWin(round, swaps, late, start + COUNTDOWN_MS + late)).toEqual({ ok: false, reason: "Der Bot war schneller" });
+    const early = Math.max(bot - 100, 0);
+    const r = checkWin(round, swaps, early, start + COUNTDOWN_MS + early);
+    // Schneller als der Bot: nur abgelehnt, wenn es für einen Menschen zu schnell war
+    expect(r.ok || (r as { reason: string }).reason === "Zu schnell für einen Menschen").toBe(true);
   });
 });

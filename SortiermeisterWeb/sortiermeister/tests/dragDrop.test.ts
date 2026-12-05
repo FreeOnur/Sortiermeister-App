@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { clampOffset, DRAG_THRESHOLD, dragThreshold, isDragStart, isTapAfterAll, nearestIndex } from "../app/lib/dragDrop";
-import { DEFAULT_BOT_SPEEDS, DEFAULT_DRAG_DROP, formatBotSpeeds, parseBotSpeeds, parseDragDrop } from "../app/lib/settings";
+import { DEFAULT_BOT_SPEEDS, DEFAULT_DRAG_DROP, formatBotSpeeds, parseBlockedNames, parseBotSpeeds, parseDragDrop } from "../app/lib/settings";
 
 // 8 Spalten, 50 px breit, Mitten bei 25, 75, ... 375
 const centers = Array.from({ length: 8 }, (_, i) => 25 + i * 50);
@@ -86,5 +86,13 @@ describe("Bot-Tempo aus dem Admin-Panel", () => {
   it("nichts gespeichert = Standard, Hin und zurück bleibt gleich", () => {
     expect(parseBotSpeeds(null)).toEqual(DEFAULT_BOT_SPEEDS);
     expect(parseBotSpeeds(formatBotSpeeds(DEFAULT_BOT_SPEEDS))).toEqual(DEFAULT_BOT_SPEEDS);
+  });
+});
+
+describe("Gesperrte Namen", () => {
+  it("klein geschrieben, ohne Doppelte, Kaputtes = leer", () => {
+    expect(parseBlockedNames('["Boss"," boss ","Mia",3]')).toEqual(["boss", "mia"]);
+    expect(parseBlockedNames("kaputt")).toEqual([]);
+    expect(parseBlockedNames(null)).toEqual([]);
   });
 });

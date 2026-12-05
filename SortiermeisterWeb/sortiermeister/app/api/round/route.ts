@@ -1,24 +1,32 @@
 /**
- * POST /api/round { difficulty }: neue Runde. Der Server würfelt die Zahlen und gibt ein
+ * POST /api/round { difficulty, algorithm }: neue Runde. Der Server würfelt die Zahlen und gibt ein
  * unterschriebenes Ticket zurück (siehe lib/roundToken.ts). Ohne Ticket kein Eintrag in die Bestenliste.
+ * Das Bot-Tempo kommt aus dem Admin-Panel und geht mit zurück: Spiel und Server rechnen mit demselben Wert.
  */
 import { NextResponse, type NextRequest } from "next/server";
 import { DIFFICULTIES } from "../../lib/difficulty";
 import { createRateLimit } from "../../lib/rateLimit";
 import { createRound } from "../../lib/roundToken";
+import { getBotAlgorithms, getBotSpeeds } from "../../lib/settings";
+import { parseAlgorithmId } from "../../game/algorithms";
 
 /** Eine Runde dauert mit Countdown mindestens ein paar Sekunden: 30 pro Minute reichen locker */
 const tooMany = createRateLimit(30);
 
 export async function POST(req: NextRequest) {
   if (tooMany(req)) return NextResponse.json({ error: "Zu viele Runden, kurz warten" }, { status: 429 });
-  let difficulty: unknown;
+  let body: { difficulty?: unknown; algorithm?: unknown } = {};
   try {
-    ({ difficulty } = (await req.json()) as { difficulty?: unknown });
+    body = (await req.json()) as typeof body;
   } catch {
-    difficulty = undefined;
+    // bleibt leer
   }
-  const d = DIFFICULTIES.find((x) => x.api === difficulty);
+  const d = DIFFICULTIES.find((x) => x.api === body.difficulty);
   if (!d) return NextResponse.json({ error: "Unbekannte Schwierigkeit" }, { status: 400 });
-  return NextResponse.json(createRound(d.api), { headers: { "Cache-Control": "no-store" } });
+  const [allowed, speeds] = await Promise.all([getBotAlgorithms(), getBotSpeeds()]);
+  // Nur Algorithmen, die im Admin-Panel erlaubt sind; sonst der erste erlaubte
+  const wanted = parseAlgorithmId(String(body.algorithm ?? ""));
+  const algorithm = wanted && allowed.includes(wanted) ? wanted : allowed[0];
+  const stepMs = speeds[d.id];
+  return NextResponse.json({ ...createRound(d.api, algorithm, stepMs), algorithm, stepMs }, { headers: { "Cache-Control": "no-store" } });
 }

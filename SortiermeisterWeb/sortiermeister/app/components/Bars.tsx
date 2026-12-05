@@ -39,6 +39,8 @@ type BarsProps = {
   /** Darf man ziehen? (Admin-Panel "Drag & Drop erlaubt"). Aus = nur antippen. */
   allowDrag?: boolean;
   disabled?: boolean;
+  /** Bot-Tempo in ms: Platztausch dauert dann kürzer als ein Schritt (kein Ruckeln bei schnellem Bot) */
+  swapMs?: number;
   className?: string;
 };
 
@@ -74,6 +76,7 @@ export default function Bars({
   onSwap,
   allowDrag = true,
   disabled,
+  swapMs,
   className = "",
 }: BarsProps) {
   const sortedValues = tiles.map((t) => t.value).sort((a, b) => a - b);
@@ -133,9 +136,16 @@ export default function Bars({
       // jump statt set: kein Schwung aus dem Sprung mitnehmen (sonst schießt die Feder übers Ziel)
       if (reduceMotion) return mv.jump(0);
       mv.jump(mv.get() + centers[old] - centers[index]);
-      animate(mv, 0, { ...SWAP_SPRING, velocity: 0 });
+      animate(
+        mv,
+        0,
+        swapMs
+          ? // Bot: fertig, bevor der nächste Schritt kommt, sanft auslaufend
+            { type: "tween", ease: [0.22, 0.9, 0.3, 1], duration: Math.min(swapMs * 0.8, 260) / 1000 }
+          : { ...SWAP_SPRING, velocity: 0 },
+      );
     });
-  }, [tiles, offsets, reduceMotion]);
+  }, [tiles, offsets, reduceMotion, swapMs]);
 
   /** Alles zurück an seinen Platz (abbrechen) */
   function resetDrag() {
@@ -226,9 +236,11 @@ export default function Bars({
   return (
     <ol
       ref={listRef}
-      className={`relative flex items-end gap-[3px] border-b-2 border-graphite/70 pb-1 sm:gap-2 ${
-        canDrag ? "touch-none select-none" : interactive ? "touch-manipulation select-none" : ""
-      } ${className}`}
+      // Kein Rechtsklick-Menü und kein Lange-Drücken-Menü auf den Balken (passiert sonst aus Versehen)
+      onContextMenu={(e) => e.preventDefault()}
+      className={`relative flex items-end gap-[3px] border-b-2 border-graphite/70 pb-1 select-none [-webkit-touch-callout:none] sm:gap-2 ${
+        canDrag ? "touch-none" : interactive ? "touch-manipulation" : ""
+      } ${interactive && disabled ? "pointer-events-none" : ""} ${className}`}
     >
       {tiles.map((tile, index) => {
         const inPlace = sortedValues[index] === tile.value;
@@ -292,6 +304,7 @@ export default function Bars({
                 onPointerCancel={canDrag ? handleCancel : undefined}
                 onLostPointerCapture={canDrag ? handleCancel : undefined}
                 onClick={(e) => {
+                  if (disabled) return; // nur während die Runde läuft
                   // Mit Ziehen erledigt pointerup das Antippen; Tastatur (Enter/Leertaste) löst nur click aus
                   if (!canDrag || e.detail === 0) onPick?.(index);
                 }}

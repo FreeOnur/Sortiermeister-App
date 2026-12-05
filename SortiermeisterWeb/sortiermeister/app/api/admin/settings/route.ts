@@ -12,6 +12,7 @@ import {
   BOT_SPEED_MIN,
   DEFAULT_BOT_SPEEDS,
   saveBotAlgorithms,
+  resetBotSpeeds,
   saveBotSpeeds,
   saveDragDrop,
   type BotSpeeds,
@@ -49,7 +50,8 @@ export async function POST(req: NextRequest) {
       }
     }
     try {
-      await saveBotSpeeds(speeds);
+      if (form.get("reset")) await resetBotSpeeds();
+      else await saveBotSpeeds(speeds);
       return redirect("/admin?tempo=ok");
     } catch {
       return redirect("/admin?tempo=fehler");

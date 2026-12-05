@@ -15,6 +15,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { DIFFICULTIES } from "../../lib/difficulty";
 import { cleanName, createRateLimit, NAME_MAX } from "../../lib/rateLimit";
 import { checkWin, consumeRound, readRound } from "../../lib/roundToken";
+import { getBlockedNames, nameKey } from "../../lib/settings";
 
 const API_URL = process.env.API_URL || "http://localhost:8080";
 const API_NAMES: readonly string[] = DIFFICULTIES.map((d) => d.api);
@@ -56,6 +57,9 @@ export async function POST(req: NextRequest) {
   // Name: Text, 1 bis 24 Zeichen, keine Steuerzeichen
   const clean = cleanName(name);
   if (!clean) return bad(`Name muss 1 bis ${NAME_MAX} Zeichen haben`);
+
+  // Im Admin-Panel gesperrte Namen kommen nicht in die Bestenliste
+  if ((await getBlockedNames()).includes(nameKey(clean))) return bad("Dieser Name ist gesperrt", 403);
 
   // Ticket der Runde: echt, nicht abgelaufen, nur einmal benutzbar. Stufe kommt aus dem Ticket.
   const round = readRound(token);
